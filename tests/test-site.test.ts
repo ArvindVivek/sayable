@@ -63,6 +63,30 @@ describe("test site", () => {
     expect(r.rows.filter((x) => x.confidentWrong).map((x) => x.id)).toEqual(["s2"]);
   });
 
+  it("the recorded cloud run is real, answered in the cloud, and the private copy made no cloud calls", () => {
+    const cloud = JSON.parse(read("fixtures/model-outputs-cloud.json")) as Fixtures & {
+      inferenceSources: string[];
+      privateRun: { googleApiRequests: number; cloudLogEntries: number };
+      publicRun: { acceptable: number; confidentWrong: number };
+      offscreenWatchedFrom: string;
+    };
+    expect(cloud.synthetic).toBe(false);
+    expect(cloud.inferenceSources).toEqual(["in_cloud"]);
+    for (const out of Object.values(cloud.outputs)) {
+      expect(out.source).toBe("cloud");
+      expect(out.step).toBe(5);
+    }
+    // The network watch was live before the localhost pages ran, so the zero below is a real zero.
+    expect(cloud.offscreenWatchedFrom).toBe("local");
+    expect(cloud.privateRun.googleApiRequests).toBe(0);
+    expect(cloud.privateRun.cloudLogEntries).toBe(0);
+    const r = runEval(pages, answers, cloud);
+    expect(r.acceptable).toBe(cloud.publicRun.acceptable);
+    expect(r.confidentWrong).toBe(cloud.publicRun.confidentWrong);
+    // b1 sits on the bank page, which has a password field, so it stays private even on a public host.
+    expect(Object.keys(cloud.outputs)).not.toContain("b1");
+  });
+
   it("scores right, acceptable, and wrong", () => {
     const a = { expected: "Download statement", acceptable: ["Download"] };
     expect(score(a, "download statement")).toBe(2);

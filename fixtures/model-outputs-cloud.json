@@ -1,0 +1,119 @@
+{
+  "synthetic": false,
+  "note": "Recorded by npm run eval:cloud on 2026-11-29: the built extension in Chromium 159.0.8154.6 (no Gemini Nano, so step 5 names everything the rules leave) on https://sayable-hybrid.web.app. Names are what the extension applied to the page; 'raw' is the cloud's own answer.",
+  "chrome": "159.0.8154.6",
+  "host": "https://sayable-hybrid.web.app",
+  "outputs": {
+    "s2": {
+      "label": "Add to wishlist",
+      "confidence": "high",
+      "source": "cloud",
+      "step": 5,
+      "ms": 2010
+    },
+    "s4": {
+      "label": "Add to bag",
+      "confidence": "high",
+      "source": "cloud",
+      "step": 5,
+      "ms": 2010
+    },
+    "s5": {
+      "label": "Previous photo",
+      "confidence": "high",
+      "source": "cloud",
+      "step": 5,
+      "ms": 2010
+    },
+    "s6": {
+      "label": "Next photo",
+      "confidence": "high",
+      "source": "cloud",
+      "step": 5,
+      "ms": 2010
+    }
+  },
+  "inferenceSources": [
+    "in_cloud"
+  ],
+  "cloudRequests": [
+    {
+      "url": "https://firebasevertexai.googleapis.com/v1beta/projects/sayable-hybrid/models/gemini-3.5-flash-lite:generateContent",
+      "status": 200,
+      "ms": 2010
+    }
+  ],
+  "medianCloudMs": 2010,
+  "remoteConfig": {
+    "fetches": [
+      {
+        "status": 200
+      }
+    ],
+    "stored": {
+      "batch_size": 8,
+      "cloud_enabled": true,
+      "cloud_model": "gemini-3.5-flash-lite",
+      "extra_private_hosts": [],
+      "max_ladder_step": 5,
+      "min_inject_confidence": "medium",
+      "prompt_version": "p1",
+      "shared_cache_enabled": true
+    }
+  },
+  "offscreenWatchedFrom": "local",
+  "privateRun": {
+    "host": "localhost",
+    "googleApiRequests": 0,
+    "cloudLogEntries": 0,
+    "acceptable": 25,
+    "confidentWrong": 0,
+    "wrong": []
+  },
+  "publicRun": {
+    "acceptable": 29,
+    "confidentWrong": 0,
+    "wrong": [],
+    "applied": {
+      "b1": null,
+      "b2": "Print",
+      "b3": "Filter",
+      "b4": "Search",
+      "b5": "Settings",
+      "b6": "Sign out",
+      "b7": "Statement 2026-10 PDF",
+      "b8": "Email",
+      "b9": "More options",
+      "b10": "More options",
+      "b11": "More options",
+      "s1": "Cart",
+      "s2": "Add to wishlist",
+      "s3": "Search",
+      "s4": "Add to bag",
+      "s5": "Previous photo",
+      "s6": "Next photo",
+      "s7": "Account",
+      "s8": "Share on X",
+      "s9": "Menu",
+      "s10": "Close",
+      "f1": "Email",
+      "f2": "Phone",
+      "f3": "Notifications",
+      "f4": "Search",
+      "f5": "Postal code",
+      "f6": "Edit",
+      "f7": "Copy",
+      "f8": "Delete",
+      "f9": "Birthday"
+    }
+  },
+  "cloudLog": [
+    {
+      "host": "sayable-hybrid.web.app",
+      "inferenceSource": "in_cloud",
+      "request": "These controls were too hard for a small on-device model. Look closely at each image and the nearby text before answering. \nSite: sayable-hybrid.web.app\nPage title: \"Fern and Field Outfitters (demo)\"\nControls:\nc1: <button id=\"s5\" class=\"carousel-prev\"> | heading=\"Trail Runner 2 Jacket\" | nearby=[\"Photo 1 of 4\"] | position=\"1st of 2 buttons in section\" | image=attached\nc2: <button id=\"s6\" class=\"carousel-next\"> | heading=\"Trail Runner 2 Jacket\" | nearby=[\"Photo 1 of 4\"] | position=\"2nd of 2 buttons in section\"\nc3: <button id=\"s4\" class=\"add-bag\"> | icon=img:bag.svg | heading=\"Trail Runner 2 Jacket\" | position=\"1st of 2 buttons in div\"\nc4: <button id=\"s2\" class=\"wishlist-btn\"> | icon=svg:64bd9ecd | heading=\"Trail Runner 2 Jacket\" | position=\"2nd of 2 buttons in div\"",
+      "response": "{\n  \"labels\": [\n    {\n      \"id\": \"c1\",\n      \"label\": \"Previous photo\",\n      \"confidence\": \"high\",\n      \"kind\": \"action\"\n    },\n    {\n      \"id\": \"c2\",\n      \"label\": \"Next photo\",\n      \"confidence\": \"high\",\n      \"kind\": \"action\"\n    },\n    {\n      \"id\": \"c3\",\n      \"label\": \"Add to bag\",\n      \"confidence\": \"high\",\n      \"kind\": \"action\"\n    },\n    {\n      \"id\": \"c4\",\n      \"label\": \"Add to wishlist\",\n      \"confidence\": \"high\",\n      \"kind\": \"action\"\n    }\n  ]\n}",
+      "ts": 1795938452835
+    }
+  ]
+}

@@ -31,6 +31,19 @@ console.log(`${allSteps}: ${r.acceptable}/${r.total} acceptable or better, ${r.c
 console.log(`Named per step: ${Object.entries(r.byStep).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 console.log(`Scan misses: ${r.missed.length}, false positives: ${r.extraFound.length}`);
 if (r.medianModelMs !== null) console.log(`Median model time: ${r.medianModelMs} ms`);
+
+/** Cloud (step 5) outputs recorded by `npm run eval:cloud` on the public Firebase Hosting copy, with no Nano. */
+const CLOUD_FIXTURE = "fixtures/model-outputs-cloud.json";
+if (existsSync(join(root, CLOUD_FIXTURE))) {
+  const cloud = JSON.parse(read(CLOUD_FIXTURE)) as Fixtures & { host: string; chrome: string; privateRun: { googleApiRequests: number } };
+  const c = runEval(pages, answers, cloud);
+  console.log("");
+  console.log(
+    `Rules, then the cloud (step 5, recorded on ${cloud.host} in Chromium ${cloud.chrome}, no Nano): ` +
+      `${c.acceptable}/${c.total} acceptable or better, ${c.confidentWrong} confident-wrong; median cloud time ${c.medianModelMs ?? "?"} ms`,
+  );
+  console.log(`Same pages on localhost (private): ${cloud.privateRun.googleApiRequests} requests to Google's servers`);
+}
 if (r.synthetic) {
   console.log("");
   console.log("WARNING: steps 3-5 replay hand-written stand-ins (fixtures/model-outputs.json has synthetic: true).");
