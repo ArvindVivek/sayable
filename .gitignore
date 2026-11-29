@@ -8,3 +8,4 @@ src/offscreen/firebase-config.ts
 test-results/
 playwright-report/
 eval/results-*.json
+.firebase/

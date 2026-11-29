@@ -51,7 +51,7 @@ export interface LabelResponse {
   /** Set when the ladder stopped early, for example "device-not-ready" on a private page. */
   skipped?: string;
   /** Exact text of a cloud request and its answer, for the "Sent to Google's cloud" log. */
-  cloudLog?: { request: string; response: string };
+  cloudLog?: { request: string; response: string; inferenceSource?: string };
 }
 
 /**
@@ -141,6 +141,8 @@ export interface CloudLogEntry {
   host: string;
   request: string;
   response: string;
+  /** What the SDK reported answered the request ("in_cloud" for step 5). */
+  inferenceSource?: string;
 }
 
 /** What the service worker tells a frame after it reports in. */

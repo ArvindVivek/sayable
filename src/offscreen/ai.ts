@@ -305,7 +305,10 @@ export async function nameHybrid(req: LabelRequest): Promise<LabelResponse> {
     const source = result.response.inferenceSource === InferenceSource.ON_DEVICE ? "device" : "cloud";
     labels = parseLabels(result.response.text(), r, source);
     if (source === "cloud") {
-      return { labels, cloudLog: { request: buildPrompt(r), response: result.response.text() } };
+      return {
+        labels,
+        cloudLog: { request: buildPrompt(r), response: result.response.text(), inferenceSource: String(result.response.inferenceSource) },
+      };
     }
   }
 
@@ -318,7 +321,10 @@ export async function nameHybrid(req: LabelRequest): Promise<LabelResponse> {
   const text = result.response.text();
   const cloudLabels = parseLabels(text, hardReq, "cloud");
   const merged = [...labels.filter((l) => !cloudLabels.some((c) => c.id === l.id && c.label)), ...cloudLabels.filter((c) => c.label)];
-  return { labels: merged, cloudLog: { request: buildPrompt(hardReq, true), response: text } };
+  return {
+    labels: merged,
+    cloudLog: { request: buildPrompt(hardReq, true), response: text, inferenceSource: String(result.response.inferenceSource) },
+  };
 }
 
 /** Entry point for one batch. The private check happens here first, before anything else runs. */
