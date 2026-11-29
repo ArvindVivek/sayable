@@ -54,6 +54,7 @@ main { padding: 14px 16px 16px; }
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
 }
+[hidden] { display: none !important; }
 .badge:empty { display: none; }
 .badge svg { width: 14px; height: 14px; }
 .badge-device { background: var(--device-bg); color: var(--device-fg); }
