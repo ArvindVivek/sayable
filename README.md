@@ -78,12 +78,12 @@ Note: the demo pages on `localhost` count as private (a local address), so they 
 
 | Command | Result (2026-11-28) |
 |---|---|
-| `npm test` | 281/281 tests in 15 files, no network and no keys |
+| `npm test` | 291/291 tests in 16 files, no network and no keys |
 | `npm run typecheck` | 0 errors |
 | `npm run lint` | 0 errors |
 | `npm run build` | release build into `dist/`: no sourcemaps, refuses to run with a debug token set (`npm run build:dev` is the only build that uses one) |
 | `npm run gate` | all four above |
-| `npm run eval` | rules alone: 25/30 acceptable, 0 confident-wrong; rules plus the recorded Gemini Nano run: 29/30, 1 confident-wrong; rules plus the recorded cloud run: 29/30, 0 confident-wrong (below) |
+| `npm run eval` | rules alone: 25/30 acceptable, 0 confident-wrong; rules plus the recorded Gemini Nano run: 29/30, 1 confident-wrong (recorded before the cross-check; 0 after it, see below); rules plus the recorded cloud run: 29/30, 0 confident-wrong (below) |
 | `npm run eval:nano` | runs Gemini Nano live in Chrome and records a new fixture (needs `SAYABLE_NANO_PROFILE`) |
 | `npm run eval:cloud` | runs the dev build on the demo pages, on localhost and on `sayable-hybrid.web.app`, and records the cloud fixture (run `npm run build:dev` first) |
 | `npm run deploy:firebase` | publishes `test-site/` to Firebase Hosting and `remoteconfig.template.json` to Remote Config |
@@ -108,15 +108,19 @@ Security fixes from review, each with tests:
 | | Result |
 |---|---|
 | Step 2 (rules, run for real) | 25/30 named acceptably, **0 confident-wrong** |
-| Rules, then Gemini Nano (steps 3-4, real Chrome 158, 3 runs) | **29, 28, 28 of 30**, with **1, 2, 2 confident-wrong** (Nano named 4, 3, 3 of the 5 hard controls) |
+| Rules, then Gemini Nano, before the cross-check (steps 3-4, real Chrome 158, 3 runs) | 29, 28, 28 of 30, with 1, 2, 2 confident-wrong (Nano named 4, 3, 3 of the 5 hard controls) |
+| The same 3 runs replayed through the cross-check (`tests/agree.test.ts`) | **29, 28, 28 of 30, 0 confident-wrong** in every run |
+| Rules, then Gemini Nano with the cross-check, live (1 run) | **27/30, 1 confident-wrong**: "Add bag" on the bag button, the right action but not a name in the answer key |
 | Gemini Nano alone on all 30 (1 run each) | 13/30 with text and image, 10/30 text only: Nano is the backup, not the main namer |
-| Nano time per request (this Mac, under heavy load) | median 15-19 s; first prompt after launch 14 s; a batch of 8 often passes the 20 s timeout |
+| Nano time per request | median 15-19 s; first prompt after launch 13-14 s; a batch of 8 often passes the 20 s timeout. Measured while this Mac was under heavy load (load average about 50 during the first runs, about 9 to 22 during the live cross-check run), so this is not a typical speed |
 | Rules, then the cloud (step 5, `gemini-3.5-flash-lite`, on `sayable-hybrid.web.app`, 4 runs) | **29/30, 0 confident-wrong** in every run: all 4 hard shop controls right; `inferenceSource` was `in_cloud` |
 | Cloud time per request (one request of 4 controls) | 2.0, 2.4, 3.5 and 10.3 s, median about 3 s |
 | The same pages on localhost (private) | **0 requests** to Google's servers from the offscreen document, 0 cloud log entries |
 | Scan | 0 missed controls, 0 false positives |
 
 What Nano got wrong: the wishlist heart on a jacket card became "Download Jacket" (all 3 runs), and the bag button became "Add jacket" (2 of 3). Both were said at high confidence, so they would have been applied. The cloud named both right ("Add to wishlist", "Add to bag").
+
+The fix is a cross-check ([`src/shared/agree.ts`](src/shared/agree.ts)). Nano answers twice, once from the text alone (step 3) and once with the picture (step 4). A Nano name is applied only when both answers lead with the same action (the same word, or words from one group such as add / save / wishlist, or close / dismiss). Otherwise it is held at low, and low is never applied: a public page sends it on to the cloud, and on a private page the control stays unnamed. Two more checks: if the control's own markup names an action (`class="wishlist-btn"`) and the name's action is different, it is held at low; and a name that brings in a noun from the page heading that the control itself does not mention ("Jacket" on a heart button) drops one level, two if the text answer does not use it either. The replay pairs each recorded run with the one recorded text-only run, so it is a simulation; the live run made both answers in one go. In the live run the cross-check held back "Download jacket" on the heart and "Download statement" on b1 (the text answer said "Check Account"), so b1 stays unnamed on the private bank page: a missing name rather than a wrong one.
 
 The one control left unnamed in the cloud run is b1 on the bank page. That page has a password field, so it is private on any host and never goes to the cloud; in a browser with Nano, step 4 names it ("Download statement" in all 3 Nano runs). The Nano and cloud runs were separate browsers, so a full ladder with both in one browser was not measured. In that ladder, Nano would still answer s2 first at high confidence, and the cloud only gets what Nano leaves below the confidence floor.
 
