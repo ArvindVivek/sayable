@@ -78,12 +78,13 @@ Note: the demo pages on `localhost` count as private (a local address), so they 
 
 | Command | Result (2026-11-28) |
 |---|---|
-| `npm test` | 276/276 tests in 14 files, no network and no keys |
+| `npm test` | 278/278 tests in 14 files, no network and no keys |
 | `npm run typecheck` | 0 errors |
 | `npm run lint` | 0 errors |
 | `npm run build` | release build into `dist/`: no sourcemaps, refuses to run with a debug token set (`npm run build:dev` is the only build that uses one) |
 | `npm run gate` | all four above |
-| `npm run eval` | rules alone (measured): 25/30 acceptable, 0 confident-wrong; the other 5 are scored from hand-written stand-ins, not a model run (below) |
+| `npm run eval` | rules alone: 25/30 acceptable, 0 confident-wrong; rules plus the recorded Gemini Nano run: 29/30, 1 confident-wrong (below) |
+| `npm run eval:nano` | runs Gemini Nano live in Chrome and records a new fixture (needs `SAYABLE_NANO_PROFILE`) |
 | `npm run screenshots` | loads `dist/` into Chromium and saves `docs/screenshots/` |
 
 Tests that guard privacy and trust: private pages make **zero network requests** even when Nano is missing (`tests/zero-network.test.ts`, `tests/private-gate.test.ts`); Sayable never overwrites a site's name and the site always wins (`tests/content.test.ts`); remembered names respect the prompt version and expire (`tests/cache.test.ts`).
@@ -105,11 +106,14 @@ Security fixes from review, each with tests:
 | | Result |
 |---|---|
 | Step 2 (rules, run for real) | 25/30 named acceptably, **0 confident-wrong** |
-| Steps 3 to 5 | 5 more from `fixtures/model-outputs.json`, which are **hand-written stand-ins, not a recorded model run** |
+| Rules, then Gemini Nano (steps 3-4, real Chrome 158, 3 runs) | **29, 28, 28 of 30**, with **1, 2, 2 confident-wrong** (Nano named 4, 3, 3 of the 5 hard controls) |
+| Gemini Nano alone on all 30 (1 run each) | 13/30 with text and image, 10/30 text only: Nano is the backup, not the main namer |
+| Nano time per request (this Mac, under heavy load) | median 15-19 s; first prompt after launch 14 s; a batch of 8 often passes the 20 s timeout |
 | Scan | 0 missed controls, 0 false positives |
-| In Chromium with the built extension | the same 25 controls named by rules; the 5 left need Nano or the cloud |
 
-Real Gemini Nano and cloud numbers need a Chrome profile with the model and a Firebase project. See [docs/build-plan.md](docs/build-plan.md).
+What Nano got wrong: the wishlist heart on a jacket card became "Download Jacket" (all 3 runs), and the bag button became "Add jacket" (2 of 3). Both were said at high confidence, so they would have been applied. The cloud step is not in these numbers.
+
+How it was measured: `npm run eval:nano` runs the extension's own code (scan, rules, context, image crop, `labelBatch` on the device, `rejectLabel`) on the demo pages in Chrome with a spare profile (`SAYABLE_NANO_PROFILE`) holding a copy of the model, with no Firebase config. Every run, raw reply, and rejected name is in `fixtures/model-outputs-nano-chrome158.json`; `npm run eval` replays the first run. The extension wiring itself (service worker and offscreen document) was not driven in this run. The old hand-written stand-ins stay in `fixtures/model-outputs.json` and are not quoted anywhere.
 
 ## Screenshots
 
