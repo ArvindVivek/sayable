@@ -83,7 +83,7 @@ Note: the demo pages on `localhost` count as private (a local address), so they 
 | `npm run lint` | 0 errors |
 | `npm run build` | release build into `dist/`: no sourcemaps, refuses to run with a debug token set (`npm run build:dev` is the only build that uses one) |
 | `npm run gate` | all four above |
-| `npm run eval` | 30/30 acceptable or better, 0 confident-wrong (below) |
+| `npm run eval` | rules alone (measured): 25/30 acceptable, 0 confident-wrong; the other 5 are scored from hand-written stand-ins, not a model run (below) |
 | `npm run screenshots` | loads `dist/` into Chromium and saves `docs/screenshots/` |
 
 Tests that guard privacy and trust: private pages make **zero network requests** even when Nano is missing (`tests/zero-network.test.ts`, `tests/private-gate.test.ts`); Sayable never overwrites a site's name and the site always wins (`tests/content.test.ts`); remembered names respect the prompt version and expire (`tests/cache.test.ts`).
