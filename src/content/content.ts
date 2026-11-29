@@ -14,6 +14,7 @@ import {
   type PageVerdict,
   type SiteSettings,
 } from "../shared/contracts";
+import { isOurs } from "./inject";
 import { Namer } from "./namer";
 import { clearTags, drawTags } from "./tags";
 
@@ -105,8 +106,14 @@ chrome.runtime.onMessage.addListener((msg: Message) => {
   const el = deepActiveElement(document);
   if (!el || el === document.body) return;
   const current = el.getAttribute("aria-label") ?? "";
-  const label = window.prompt("Name this control. Your name always wins and is kept on this device.", current);
-  if (label?.trim()) void namer.rename(el, label.trim().slice(0, 40));
+  const ours = isOurs(el);
+  const ask = ours
+    ? "Name this control. Your name always wins and is kept on this device. Clear the box to remove Sayable's name for good."
+    : "Name this control. Your name always wins and is kept on this device.";
+  const label = window.prompt(ask, current);
+  if (label === null) return; // Cancel
+  if (label.trim()) void namer.rename(el, label.trim().slice(0, 40));
+  else if (ours) void namer.markWrong(el);
 });
 
 void start();
