@@ -33,6 +33,7 @@ import {
   recordFrame,
   recordResponse,
   tabState,
+  wholeTabPublic,
   type FrameRecord,
   type TabRecord,
 } from "./sw/state";
@@ -81,6 +82,23 @@ function withTabLock<T>(tabId: number, fn: () => Promise<T>): Promise<T> {
 async function loadFrame(tabId: number, frameId: number, frameUrl: string | undefined): Promise<FrameRecord | undefined> {
   const got = await chrome.storage.session.get(frameKey(tabId, frameId));
   return currentRecord(got[frameKey(tabId, frameId)] as FrameRecord | undefined, frameUrl);
+}
+
+/**
+ * Crops from a screenshot may reach the cloud only if every frame in the tab is public by the service
+ * worker's own records. Any frame it cannot account for keeps the crops on the device.
+ */
+async function tabIsWhollyPublic(tabId: number): Promise<boolean> {
+  try {
+    const frames = await chrome.webNavigation.getAllFrames({ tabId });
+    if (!frames?.length) return false;
+    const records = new Map<number, FrameRecord | undefined>();
+    await Promise.all(frames.map(async (f) => records.set(f.frameId, await loadFrame(tabId, f.frameId, f.url))));
+    return wholeTabPublic(frames, records);
+  } catch (err) {
+    console.info("[Sayable] could not list frames; screenshot crops stay on the device", err);
+    return false;
+  }
 }
 
 async function clearTab(tabId: number): Promise<void> {
@@ -187,9 +205,14 @@ async function onLabelRequest(msg: Extract<Message, { type: "label-request" }>, 
   let request = await enforce();
   const rc = await rcValues();
   const wantsImages = rc.max_ladder_step >= 4 && frameId === 0 && tab.active && request.controls.some((c) => c.rect);
-  const screenshot = wantsImages ? await capture(tab.windowId) : undefined;
-  // Privacy may have changed while the screenshot was taken.
-  if (screenshot) request = await enforce();
+  // Crops of a private request stay on the device. A public request gets crops only if no frame is private.
+  const imagesAllowed = async () => request.isPrivate || (await tabIsWhollyPublic(tabId));
+  let screenshot = wantsImages && (await imagesAllowed()) ? await capture(tab.windowId) : undefined;
+  if (screenshot) {
+    // Privacy may have changed while the screenshot was taken.
+    request = await enforce();
+    if (!(await imagesAllowed())) screenshot = undefined;
+  }
   await ensureOffscreen();
   let res: LabelResponse;
   try {

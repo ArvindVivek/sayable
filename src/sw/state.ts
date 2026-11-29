@@ -101,6 +101,21 @@ export function enforceRequest(req: LabelRequest, known: PageVerdict | undefined
   return { ...req, isPrivate, cloudAllowed };
 }
 
+/**
+ * A screenshot shows every frame in the viewport, so its crops may go to the cloud only when every
+ * frame in the tab has a current, public, cloud-allowed record. Any unknown frame counts as private.
+ */
+export function wholeTabPublic(
+  frames: ReadonlyArray<{ frameId: number; url: string }> | null | undefined,
+  records: ReadonlyMap<number, FrameRecord | undefined>,
+): boolean {
+  if (!frames || frames.length === 0) return false;
+  return frames.every((f) => {
+    const rec = currentRecord(records.get(f.frameId), f.url);
+    return !!rec && !rec.verdict.isPrivate && rec.verdict.cloudAllowed;
+  });
+}
+
 export interface TabRecord {
   /** pageKey() of the top-level page. A new page starts a new record. */
   url: string;

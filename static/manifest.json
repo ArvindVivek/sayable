@@ -6,7 +6,7 @@
   "description": "Names unlabeled buttons and links for screen-reader and voice-control users. On your device first.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtZ+SDz8i6FsWzwKkyWqDeXGd47wOylCrqMii8bSWYXe55ASuMgEsPE9WHJugB40gaj2rfqnVych+ZLF0+3UgcR+T8JW26YxZ3XRAh4CguFlEa2rvoZ2r9gv6wlwKs+VtTJy+gCzWTWTbjxHZuFqQCYZdC4MyIS06C+RxPWC7QzTF6I8fYBEsp/JaOWcSKsK9ex1J0lRyPzOnqRc5tRTyKeDmVX6prLCXjBv04NbUmnnxw6r5oEUjfmcLRcQ8tEq/7R/TgPuonRa7V0kUvxfJFPpyEuOxvNtrdqMLQj5DtMKT4GA4Yz/ICyzIJuWYCh2cGZ2E1MnCDwdLBY9w4sVj8wIDAQAB",
   "minimum_chrome_version": "138",
-  "permissions": ["storage", "offscreen", "tabs"],
+  "permissions": ["storage", "offscreen", "tabs", "webNavigation"],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "sw.js", "type": "module" },
   "action": { "default_popup": "popup.html", "default_title": "Sayable" },

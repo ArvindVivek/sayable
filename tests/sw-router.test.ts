@@ -77,6 +77,7 @@ async function loadSw(): Promise<Fake> {
 }
 
 const TOP = "https://shop.example/";
+const PAY = "https://pay.example/card";
 const tab = (url = TOP, id = 7): chrome.tabs.Tab => ({ id, url, windowId: 1, active: true, incognito: false }) as chrome.tabs.Tab;
 const frameSender = (frameId: number, url: string, t = tab()): chrome.runtime.MessageSender => ({ id: EXT_ID, tab: t, frameId, url });
 
@@ -146,5 +147,80 @@ describe("per-tab privacy kept by the service worker (stale verdict fix)", () =>
     await send(fake, { type: "page-report", domPrivate: false, domReason: "" }, frameSender(0, next, tab(next)));
     await send(fake, { type: "label-request", request: forged() }, frameSender(0, next, tab(next)));
     expect(fake.offscreen[1]!.request.isPrivate).toBe(false);
+  });
+});
+
+describe("screenshots never carry a private frame to the cloud (HIGH)", () => {
+  it("all frames public: the screenshot is taken and sent", async () => {
+    fake.frames = [
+      { frameId: 0, url: TOP },
+      { frameId: 3, url: PAY },
+    ];
+    await report(fake, 0, TOP);
+    await report(fake, 3, PAY);
+    await ask(fake, 0, TOP, true);
+    expect(fake.captures).toBe(1);
+    expect(fake.offscreen[0]!.screenshot).toBeDefined();
+  });
+
+  it("a private iframe on a public page: no screenshot for a cloud-bound request", async () => {
+    fake.frames = [
+      { frameId: 0, url: TOP },
+      { frameId: 3, url: PAY },
+    ];
+    await report(fake, 0, TOP);
+    await report(fake, 3, PAY, true);
+    await ask(fake, 0, TOP, true);
+    expect(fake.captures).toBe(0);
+    expect(fake.offscreen[0]!.screenshot).toBeUndefined();
+    expect(fake.offscreen[0]!.request.isPrivate).toBe(false);
+  });
+
+  it("an iframe the service worker has not heard from counts as private", async () => {
+    fake.frames = [
+      { frameId: 0, url: TOP },
+      { frameId: 4, url: "https://ads.example/x" },
+    ];
+    await report(fake, 0, TOP);
+    await ask(fake, 0, TOP, true);
+    expect(fake.captures).toBe(0);
+  });
+
+  it("a private request keeps its crops, and they stay on the device", async () => {
+    await report(fake, 0, TOP, true);
+    await ask(fake, 0, TOP, true);
+    expect(fake.offscreen[0]!.screenshot).toBeDefined();
+    expect(fake.offscreen[0]!.request).toMatchObject({ isPrivate: true, cloudAllowed: false });
+  });
+
+  it("a frame turning private during the capture drops the screenshot", async () => {
+    fake.frames = [
+      { frameId: 0, url: TOP },
+      { frameId: 3, url: PAY },
+    ];
+    await report(fake, 0, TOP);
+    await report(fake, 3, PAY);
+    fake.onCapture = async () => {
+      await send(fake, { type: "privacy-signal", reason: "card" }, frameSender(3, PAY));
+    };
+    await ask(fake, 0, TOP, true);
+    expect(fake.captures).toBe(1);
+    expect(fake.offscreen[0]!.screenshot).toBeUndefined();
+  });
+
+  it("the asking frame turning private during the capture makes the request private", async () => {
+    await report(fake, 0, TOP);
+    fake.onCapture = async () => {
+      await send(fake, { type: "privacy-signal", reason: "pw" }, frameSender(0, TOP));
+    };
+    await ask(fake, 0, TOP, true);
+    expect(fake.offscreen[0]!.request).toMatchObject({ isPrivate: true, cloudAllowed: false });
+  });
+
+  it("no frame list (webNavigation failed) means no screenshot for a public request", async () => {
+    fake.frames = [];
+    await report(fake, 0, TOP);
+    await ask(fake, 0, TOP, true);
+    expect(fake.captures).toBe(0);
   });
 });

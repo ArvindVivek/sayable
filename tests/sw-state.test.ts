@@ -13,6 +13,7 @@ import {
   recordFrame,
   recordResponse,
   tabState,
+  wholeTabPublic,
   type FrameRecord,
 } from "../src/sw/state";
 import { DEFAULT_GLOBAL_SETTINGS, DEFAULT_SITE_SETTINGS, RC_DEFAULTS, type LabelRequest } from "../src/shared/contracts";
@@ -96,6 +97,39 @@ describe("sticky frame records", () => {
   });
   it("a signal for a frame with no record still makes a private record", () => {
     expect(markPrivate(undefined, "https://a.example/p", "pw").verdict).toMatchObject({ isPrivate: true, cloudAllowed: false });
+  });
+
+  describe("wholeTabPublic", () => {
+    const frames = [
+      { frameId: 0, url: "https://shop.example/" },
+      { frameId: 3, url: "https://pay.example/card" },
+    ];
+    it("is true only when every frame has a current public record", () => {
+      const m = new Map([
+        [0, rec("https://shop.example/")],
+        [3, rec("https://pay.example/card")],
+      ]);
+      expect(wholeTabPublic(frames, m)).toBe(true);
+    });
+    it("one private frame makes it false", () => {
+      const m = new Map([
+        [0, rec("https://shop.example/")],
+        [3, markPrivate(rec("https://pay.example/card"), "https://pay.example/card", "card")],
+      ]);
+      expect(wholeTabPublic(frames, m)).toBe(false);
+    });
+    it("a frame with no record, or a stale one, makes it false", () => {
+      expect(wholeTabPublic(frames, new Map([[0, rec("https://shop.example/")]]))).toBe(false);
+      const stale = new Map([
+        [0, rec("https://shop.example/")],
+        [3, rec("https://pay.example/old")],
+      ]);
+      expect(wholeTabPublic(frames, stale)).toBe(false);
+    });
+    it("no frame list makes it false", () => {
+      expect(wholeTabPublic(null, new Map())).toBe(false);
+      expect(wholeTabPublic([], new Map())).toBe(false);
+    });
   });
 });
 
