@@ -20,18 +20,19 @@ All Firebase AI Logic code is in one file, [`src/offscreen/ai.ts`](src/offscreen
 | What | Where |
 |---|---|
 | `firebase/ai` imported (`getAI`, `getGenerativeModel`, `GoogleAIBackend`, `InferenceMode`, `InferenceSource`) | [`src/offscreen/ai.ts:12`](src/offscreen/ai.ts#L12) (import ends at line 20) |
-| Private pages: `InferenceMode.ONLY_ON_DEVICE` model | [`src/offscreen/ai.ts:165`](src/offscreen/ai.ts#L165) |
-| Public pages: `InferenceMode.PREFER_ON_DEVICE` model (Nano, cloud fallback) | [`src/offscreen/ai.ts:173`](src/offscreen/ai.ts#L173) |
-| Public hard cases: `InferenceMode.ONLY_IN_CLOUD` model | [`src/offscreen/ai.ts:182`](src/offscreen/ai.ts#L182) |
-| `generateContent()` on device (private pages) | [`src/offscreen/ai.ts:250`](src/offscreen/ai.ts#L250) |
-| `generateContent()` hybrid (public pages) | [`src/offscreen/ai.ts:271`](src/offscreen/ai.ts#L271) |
-| `generateContent()` cloud, hard cases only | [`src/offscreen/ai.ts:284`](src/offscreen/ai.ts#L284) |
-| `inferenceSource` read as a privacy tripwire (private page answered from the cloud: thrown away) | [`src/offscreen/ai.ts:251`](src/offscreen/ai.ts#L251) |
-| `inferenceSource` read to count device vs. cloud and set the popup badge | [`src/offscreen/ai.ts:272`](src/offscreen/ai.ts#L272) |
-| Manual on-device gate (`'LanguageModel' in self` + `availability()`), works around SDK issue #10635 | [`src/offscreen/ai.ts:81`](src/offscreen/ai.ts#L81) |
-| App Check (debug provider; reCAPTCHA cannot load in MV3) | [`src/offscreen/ai.ts:108`](src/offscreen/ai.ts#L108) |
-| Remote Config (model name, kill switch, confidence floor, extra private hosts) | [`src/offscreen/ai.ts:128`](src/offscreen/ai.ts#L128) |
-| The ladder entry point: private check first | [`src/offscreen/ai.ts:292`](src/offscreen/ai.ts#L292) |
+| Private pages: `InferenceMode.ONLY_ON_DEVICE` model | [`src/offscreen/ai.ts:186`](src/offscreen/ai.ts#L186) |
+| Public pages: `InferenceMode.PREFER_ON_DEVICE` model (Nano, cloud fallback) | [`src/offscreen/ai.ts:194`](src/offscreen/ai.ts#L194) |
+| Public hard cases: `InferenceMode.ONLY_IN_CLOUD` model | [`src/offscreen/ai.ts:203`](src/offscreen/ai.ts#L203) |
+| `generateContent()` on device (private pages) | [`src/offscreen/ai.ts:269`](src/offscreen/ai.ts#L269) |
+| `generateContent()` hybrid (public pages) | [`src/offscreen/ai.ts:304`](src/offscreen/ai.ts#L304) |
+| `generateContent()` cloud, hard cases only | [`src/offscreen/ai.ts:317`](src/offscreen/ai.ts#L317) |
+| `inferenceSource` read as a privacy tripwire (private page answered from the cloud: thrown away) | [`src/offscreen/ai.ts:270`](src/offscreen/ai.ts#L270) |
+| `inferenceSource` read to count device vs. cloud and set the popup badge | [`src/offscreen/ai.ts:305`](src/offscreen/ai.ts#L305) |
+| Manual on-device gate (`'LanguageModel' in self` + `availability()`), works around SDK issue #10635 | [`src/offscreen/ai.ts:82`](src/offscreen/ai.ts#L82) |
+| App Check (debug provider in dev builds only; reCAPTCHA cannot load in MV3, see `docs/design.md`) | [`src/offscreen/ai.ts:110`](src/offscreen/ai.ts#L110) |
+| Remote Config (model name, kill switch, confidence floor, extra private hosts) | [`src/offscreen/ai.ts:152`](src/offscreen/ai.ts#L152) |
+| Host re-checked against Remote Config's private list before any cloud call | [`src/offscreen/ai.ts:298`](src/offscreen/ai.ts#L298) |
+| The ladder entry point: private check first | [`src/offscreen/ai.ts:325`](src/offscreen/ai.ts#L325) |
 
 ## How names are chosen (routing policy)
 
@@ -77,15 +78,24 @@ Note: the demo pages on `localhost` count as private (a local address), so they 
 
 | Command | Result (2026-11-28) |
 |---|---|
-| `npm test` | 178/178 tests in 11 files, no network and no keys |
+| `npm test` | 267/267 tests in 13 files, no network and no keys |
 | `npm run typecheck` | 0 errors |
 | `npm run lint` | 0 errors |
-| `npm run build` | `dist/manifest.json` and bundles, built without a Firebase config |
+| `npm run build` | release build into `dist/`: no sourcemaps, refuses to run with a debug token set (`npm run build:dev` is the only build that uses one) |
 | `npm run gate` | all four above |
-| `npm run eval` | offline eval over the 30 demo controls (below) |
+| `npm run eval` | 30/30 acceptable or better, 0 confident-wrong (below) |
 | `npm run screenshots` | loads `dist/` into Chromium and saves `docs/screenshots/` |
 
 Tests that guard privacy and trust: private pages make **zero network requests** even when Nano is missing (`tests/zero-network.test.ts`, `tests/private-gate.test.ts`); Sayable never overwrites a site's name and the site always wins (`tests/content.test.ts`); remembered names respect the prompt version and expire (`tests/cache.test.ts`).
+
+Security fixes from review, each with tests:
+
+- **The private-page check fails closed** (`tests/privacy.test.ts`): trailing-dot hosts, every IP literal, password and card fields inside shadow roots and same-origin frames, and every `cc-` autocomplete token.
+- **A late private signal sticks** (`tests/content.test.ts`, `tests/sw-router.test.ts`): a password field added after load turns the frame private before the next request, and the service worker keeps its own per-frame record, so a forged `isPrivate: false` request is served on the device only.
+- **Screenshots** (`tests/sw-router.test.ts`, mocked `chrome.*`): crops go to the cloud only when every frame in the tab is public by the service worker's records, the active tab must be the same before and after the capture, and only the popup can read a tab's state.
+- **Prompt injection** (`tests/labels.test.ts`): page text is JSON-quoted or flattened to one line, the system prompt says context is data, and every model name is checked in code (length, URLs, instructions, a close button named "Confirm purchase").
+- **Remote Config's private hosts** are checked again in the offscreen document before any cloud call (`tests/private-gate.test.ts`).
+- **No debug token in a release build** (`tests/build.test.ts`).
 
 ### Eval on the demo pages
 

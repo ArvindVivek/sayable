@@ -19,9 +19,13 @@
 
 ## Privacy, three times over
 
-1. The content script classifies the page (password or payment fields).
-2. The service worker computes the verdict from the URL, host lists, incognito, the user's switch, Remote Config `extra_private_hosts`, and the top page; an unknown frame is private.
-3. `labelBatch` sends private requests only to `nameOnDevice`, which uses the manual gate and throws away any answer whose `inferenceSource` is not on-device.
+1. The content script classifies the page (password, card, and one-time-code fields, including inside open shadow roots and same-origin frames). It checks again on every DOM change and before every request; the first private signal makes the frame private and tells the service worker before any further request.
+2. The service worker computes the verdict from the URL, host lists (trailing dots removed; every IP literal is private), incognito, the user's switch, Remote Config `extra_private_hosts`, and the top page. It keeps a sticky record per tab, frame, and page URL; an unknown frame, or a record for another page, is private, and a request's own flags can only make it stricter.
+3. `labelBatch` sends private requests only to `nameOnDevice`, which uses the manual gate and throws away any answer whose `inferenceSource` is not on-device. `nameHybrid` checks the host against Remote Config's private list again once it has loaded.
+
+Screenshots show every frame, so crops of a public request are taken only when every frame in the tab (from `webNavigation.getAllFrames`) has a current public record; crops of a private request stay on the device. The asking tab must be the active tab, on the same page, before and after the capture. A frame with no content script (for example `about:blank`) has no record, so its tab gets no cloud crops: this is the deliberate fail-closed cost.
+
+Model answers are untrusted: page text in the prompt is JSON-quoted or flattened to one line, and `rejectLabel` drops names that are too long, look like a URL or an instruction, or contradict the control (a close button named "Confirm purchase").
 
 Nothing from a private page is cached for sharing, logged, or sent. Rules and on-device runs are only counted.
 
