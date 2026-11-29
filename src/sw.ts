@@ -185,6 +185,27 @@ async function onPrivacySignal(msg: Extract<Message, { type: "privacy-signal" }>
   await updateTab(tabId, tab.url, (t) => recordFrame(t, { isPrivate: true, reason }));
 }
 
+/** True while `tab` is still the active tab of its window and still shows the same page. */
+async function stillActive(tab: chrome.tabs.Tab): Promise<boolean> {
+  try {
+    const [active] = await chrome.tabs.query({ active: true, windowId: tab.windowId });
+    return !!active && active.id === tab.id && pageKey(active.url) === pageKey(tab.url);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * captureVisibleTab shoots whatever tab is in front, so the screenshot is kept only if the asking tab
+ * was in front, on the same page, both before and after the capture.
+ */
+async function captureTab(tab: chrome.tabs.Tab): Promise<string | undefined> {
+  if (!(await stillActive(tab))) return undefined;
+  const shot = await capture(tab.windowId);
+  if (!shot || !(await stillActive(tab))) return undefined;
+  return shot;
+}
+
 async function capture(windowId: number): Promise<string | undefined> {
   try {
     return await chrome.tabs.captureVisibleTab(windowId, { format: "png" });
@@ -204,10 +225,10 @@ async function onLabelRequest(msg: Extract<Message, { type: "label-request" }>, 
   const enforce = async () => enforceRequest(msg.request, (await loadFrame(tabId, frameId, sender.url))?.verdict);
   let request = await enforce();
   const rc = await rcValues();
-  const wantsImages = rc.max_ladder_step >= 4 && frameId === 0 && tab.active && request.controls.some((c) => c.rect);
+  const wantsImages = rc.max_ladder_step >= 4 && frameId === 0 && request.controls.some((c) => c.rect);
   // Crops of a private request stay on the device. A public request gets crops only if no frame is private.
   const imagesAllowed = async () => request.isPrivate || (await tabIsWhollyPublic(tabId));
-  let screenshot = wantsImages && (await imagesAllowed()) ? await capture(tab.windowId) : undefined;
+  let screenshot = wantsImages && (await imagesAllowed()) ? await captureTab(tab) : undefined;
   if (screenshot) {
     // Privacy may have changed while the screenshot was taken.
     request = await enforce();

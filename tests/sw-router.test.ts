@@ -224,3 +224,35 @@ describe("screenshots never carry a private frame to the cloud (HIGH)", () => {
     expect(fake.captures).toBe(0);
   });
 });
+
+describe("the active tab must not change around the capture", () => {
+  beforeEach(async () => {
+    await report(fake, 0, TOP);
+  });
+
+  it("another tab in front before capture: no screenshot is taken", async () => {
+    fake.active = [{ id: 9, url: "https://bank.example/" }];
+    await ask(fake, 0, TOP, true);
+    expect(fake.captures).toBe(0);
+    expect(fake.offscreen[0]!.screenshot).toBeUndefined();
+  });
+
+  it("the user switches tabs during the capture: the screenshot is thrown away", async () => {
+    fake.active = [
+      { id: 7, url: TOP },
+      { id: 9, url: "https://bank.example/" },
+    ];
+    await ask(fake, 0, TOP, true);
+    expect(fake.captures).toBe(1);
+    expect(fake.offscreen[0]!.screenshot).toBeUndefined();
+  });
+
+  it("the same tab navigates during the capture: the screenshot is thrown away", async () => {
+    fake.active = [
+      { id: 7, url: TOP },
+      { id: 7, url: "https://shop.example/account" },
+    ];
+    await ask(fake, 0, TOP, true);
+    expect(fake.offscreen[0]!.screenshot).toBeUndefined();
+  });
+});
