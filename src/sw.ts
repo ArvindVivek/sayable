@@ -272,6 +272,12 @@ async function refreshRemoteConfig(): Promise<void> {
   }
 }
 
+/** The extension's own popup, and nothing else (content scripts carry `sender.tab`). There is no options page. */
+function isPopupSender(sender: chrome.runtime.MessageSender): boolean {
+  if (sender.tab || sender.id !== chrome.runtime.id || !sender.url) return false;
+  return sender.url.split(/[?#]/)[0] === chrome.runtime.getURL("popup.html");
+}
+
 chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
   if ("target" in msg) return false; // For the offscreen document.
   const reply = (p: Promise<unknown>) => {
@@ -294,6 +300,11 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
     case "privacy-signal":
       return reply(onPrivacySignal(msg, sender));
     case "get-tab-state":
+      // Only the popup may read a tab's state: never a content script, never another extension page.
+      if (!isPopupSender(sender) || typeof msg.tabId !== "number") {
+        console.warn("[Sayable] refused get-tab-state from", sender.url ?? "unknown sender");
+        return false;
+      }
       return reply(chrome.tabs.get(msg.tabId).then(async (t) => tabState(await loadTab(msg.tabId, t.url))));
     default:
       return false;

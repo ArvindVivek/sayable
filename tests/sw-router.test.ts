@@ -256,3 +256,29 @@ describe("the active tab must not change around the capture", () => {
     expect(fake.offscreen[0]!.screenshot).toBeUndefined();
   });
 });
+
+describe("get-tab-state is for the popup only", () => {
+  const popup: chrome.runtime.MessageSender = { id: EXT_ID, url: `${EXT}popup.html` };
+
+  it("the popup gets the tab's state", async () => {
+    await report(fake, 0, TOP);
+    const state = await send(fake, { type: "get-tab-state", tabId: 7 }, popup);
+    expect(state).toMatchObject({ host: "shop.example", isPrivate: false });
+  });
+
+  it("a content script is refused, even with the popup's URL", async () => {
+    const r = await send(fake, { type: "get-tab-state", tabId: 7 }, { ...popup, tab: tab() });
+    expect(r).toBe("not-handled");
+    expect(fake.tabsGet).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { id: EXT_ID, url: `${EXT}offscreen.html` },
+    { id: "other-extension", url: `chrome-extension://other-extension/popup.html` },
+    { id: EXT_ID },
+  ])("other senders are refused (%o)", async (sender) => {
+    const r = await send(fake, { type: "get-tab-state", tabId: 7 }, sender as chrome.runtime.MessageSender);
+    expect(r).toBe("not-handled");
+    expect(fake.tabsGet).not.toHaveBeenCalled();
+  });
+});
