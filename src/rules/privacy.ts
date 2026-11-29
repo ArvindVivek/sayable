@@ -54,9 +54,17 @@ function globToRegExp(glob: string): RegExp {
 
 const BUILT_IN = (SENSITIVE_HOSTS as string[]).map(globToRegExp);
 
+/**
+ * Lowercases and drops trailing dots: "LocalHost." and "bank.com." are the same hosts as
+ * "localhost" and "bank.com", and must not slip past the suffix checks.
+ */
+export function normalizeHost(host: string): string {
+  return host.toLowerCase().replace(/\.+$/, "");
+}
+
 /** Rule 3: the built-in list plus Remote Config `extra_private_hosts`. */
 export function hostIsSensitive(host: string, extraHosts: readonly string[] = []): boolean {
-  const h = host.toLowerCase();
+  const h = normalizeHost(host);
   return BUILT_IN.some((re) => re.test(h)) || extraHosts.map(globToRegExp).some((re) => re.test(h));
 }
 
@@ -69,7 +77,7 @@ export function urlPrivacy(rawUrl: string, extraHosts: readonly string[] = []): 
     return { isPrivate: true, reason: REASONS.unknown };
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") return { isPrivate: true, reason: REASONS.scheme };
-  const host = url.hostname.toLowerCase();
+  const host = normalizeHost(url.hostname);
   if (
     host === "localhost" ||
     host.endsWith(".localhost") ||

@@ -48,6 +48,22 @@ describe("rules 2 and 3: the address", () => {
     expect(urlPrivacy(url)).toEqual(PUBLIC);
   });
 
+  it.each([
+    ["http://localhost./", REASONS.local],
+    ["http://LOCALHOST../", REASONS.local],
+    ["https://intranet.local./", REASONS.local],
+    ["https://wiki.corp.internal./", REASONS.local],
+    ["http://intranet./", REASONS.local],
+    ["https://www.chase.com./", REASONS.host],
+  ])("trailing-dot host %s is still private", (url, reason) => {
+    expect(urlPrivacy(url)).toEqual({ isPrivate: true, reason });
+  });
+
+  it("hostIsSensitive ignores trailing dots and case", () => {
+    expect(hostIsSensitive("WWW.CHASE.COM.")).toBe(true);
+    expect(hostIsSensitive("tax.example.com.", ["tax.*"])).toBe(true);
+  });
+
   it("Remote Config extra_private_hosts adds hosts", () => {
     expect(hostIsSensitive("app.newbroker.io")).toBe(true);
     expect(hostIsSensitive("tax.example.com")).toBe(false);
