@@ -1,11 +1,17 @@
 // Builds the unpacked extension into dist/. Load dist/ with chrome://extensions > "Load unpacked".
+//
+// `npm run build` is the release build: no sourcemaps, and it refuses to run if an App Check debug token
+// is set anywhere, so a token can never ship. `npm run build:dev` (or SAYABLE_DEV=1) is the only build
+// that inlines the token, for local testing against a real Firebase project.
 import { build } from "esbuild";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const dist = join(root, "dist");
+// SAYABLE_OUT_DIR lets the build test write somewhere other than dist/.
+const dist = process.env.SAYABLE_OUT_DIR || join(root, "dist");
+const dev = process.argv.includes("--dev") || process.env.SAYABLE_DEV === "1";
 
 // The real Firebase web config is git-ignored. Without it the build uses the example file,
 // which exports null, and the extension runs rules + on-device only (no cloud step).
@@ -22,6 +28,8 @@ const firebaseConfigPlugin = {
 
 // App Check debug token comes from .env.local (git-ignored), never from the repo.
 function readEnvLocal() {
+  // The build test sets SAYABLE_IGNORE_ENV_LOCAL so a developer's own token cannot change its result.
+  if (process.env.SAYABLE_IGNORE_ENV_LOCAL === "1") return {};
   const file = join(root, ".env.local");
   if (!existsSync(file)) return {};
   const out = {};
@@ -32,6 +40,15 @@ function readEnvLocal() {
   return out;
 }
 const env = readEnvLocal();
+const debugToken = (process.env.SAYABLE_APPCHECK_DEBUG_TOKEN || env.SAYABLE_APPCHECK_DEBUG_TOKEN || "").trim();
+
+if (debugToken && !dev) {
+  console.error(
+    "Refusing to build: an App Check debug token is set (SAYABLE_APPCHECK_DEBUG_TOKEN). " +
+      "A release build must never carry it. Use `npm run build:dev` for local testing, or remove the token.",
+  );
+  process.exit(1);
+}
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
@@ -39,12 +56,13 @@ mkdirSync(dist, { recursive: true });
 const common = {
   bundle: true,
   target: "chrome120",
-  sourcemap: true,
+  // Sourcemaps only in dev builds: a release ships the code it runs and nothing else.
+  sourcemap: dev,
   logLevel: "warning",
   plugins: [firebaseConfigPlugin],
   loader: { ".svg": "text" },
   define: {
-    __APPCHECK_DEBUG_TOKEN__: JSON.stringify(env.SAYABLE_APPCHECK_DEBUG_TOKEN ?? ""),
+    __APPCHECK_DEBUG_TOKEN__: JSON.stringify(dev ? debugToken : ""),
   },
 };
 
@@ -57,4 +75,21 @@ await Promise.all([
 ]);
 
 cpSync(join(root, "static"), dist, { recursive: true });
-console.log(`Built ${existsSync(realConfig) ? "with" : "without"} a Firebase config into dist/`);
+
+// Release check: no sourcemaps and no debug token anywhere in the output.
+if (!dev) {
+  const problems = [];
+  for (const name of readdirSync(dist, { recursive: true })) {
+    const file = join(dist, String(name));
+    if (/\.map$/.test(file)) problems.push(`${name}: sourcemap`);
+    if (!/\.(js|html|json)$/.test(file)) continue;
+    const text = readFileSync(file, "utf8");
+    if (/sourceMappingURL=/.test(text)) problems.push(`${name}: sourcemap link`);
+    if (/FIREBASE_APPCHECK_DEBUG_TOKEN\s*=\s*["'`][^"'`]+/.test(text)) problems.push(`${name}: inlined debug token`);
+  }
+  if (problems.length) {
+    console.error(`Release build check failed:\n  ${problems.join("\n  ")}`);
+    process.exit(1);
+  }
+}
+console.log(`Built ${dev ? "a dev build" : "a release build"} ${existsSync(realConfig) ? "with" : "without"} a Firebase config into ${dist}`);

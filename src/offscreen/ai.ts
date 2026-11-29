@@ -104,7 +104,8 @@ function getCloudApp(): FirebaseApp {
   cloudApp = initializeApp(config!, "sayable-cloud");
   const debugToken = typeof __APPCHECK_DEBUG_TOKEN__ === "string" ? __APPCHECK_DEBUG_TOKEN__ : "";
   if (debugToken) {
-    // Must be set before initializeAppCheck. reCAPTCHA cannot load in MV3, so the debug provider is used.
+    // Dev builds only (`npm run build:dev`): the release build inlines "" here and refuses to run with a token.
+    // Must be set before initializeAppCheck. reCAPTCHA cannot load in MV3; see docs/design.md for the plan.
     (self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN: string }).FIREBASE_APPCHECK_DEBUG_TOKEN = debugToken;
     initializeAppCheck(cloudApp, {
       provider: new CustomProvider({ getToken: () => Promise.reject(new Error("debug provider only")) }),

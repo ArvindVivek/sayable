@@ -36,6 +36,14 @@ Nothing from a private page is cached for sharing, logged, or sent. Rules and on
 
 `LabelCache` in `chrome.storage.local`, keyed by origin plus element signature (tag, icon key, attributes, position). Entries carry the prompt version, so a prompt change invalidates them, and expire after 30 days.
 
+## App Check and release builds
+
+- **Production uses reCAPTCHA Enterprise.** The cloud app should be protected by App Check with the reCAPTCHA Enterprise provider, and the Firebase AI Logic API should enforce App Check.
+- **Owner-blocked:** reCAPTCHA cannot load in an MV3 extension page (remote scripts are not allowed), and App Check does not accept a `chrome-extension://` origin. The project owner has to decide on the fix; it cannot be done in this repo.
+- **Planned fallback:** a small hosted page on the project's own domain runs reCAPTCHA Enterprise and App Check, and the offscreen document loads it in an iframe and gets tokens from it with `postMessage`.
+- **Debug tokens are for local testing only.** `npm run build:dev` (or `SAYABLE_DEV=1`) is the only build that inlines `SAYABLE_APPCHECK_DEBUG_TOKEN`. `npm run build` refuses to run if a token is set, emits no sourcemaps, and fails if `dist/` has a sourcemap or an inlined token. `tests/build.test.ts` runs the real build to prove it.
+- Until the hosted page exists, a release build has no App Check token, so the cloud step only works against a project that does not enforce App Check.
+
 ## Remote Config keys
 
 `cloud_enabled`, `cloud_model` (default `gemini-3.5-flash-lite`), `max_ladder_step`, `batch_size`, `min_inject_confidence`, `extra_private_hosts`, `shared_cache_enabled`, `prompt_version`. All have in-code defaults, so the extension works with no Firebase project.

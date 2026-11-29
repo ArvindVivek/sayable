@@ -66,8 +66,8 @@ Only names at **medium** or **high** confidence are applied. Each one is set as 
 Without a Firebase config, Sayable runs steps 1 to 4 (rules and Gemini Nano). To turn on the cloud step:
 
 1. Copy `src/offscreen/firebase-config.example.ts` to `src/offscreen/firebase-config.ts` (git-ignored) and paste your Firebase web app config.
-2. Register an App Check debug token in the Firebase console and put it in `.env.local` as `SAYABLE_APPCHECK_DEBUG_TOKEN=...` (see `.env.example`).
-3. Rebuild.
+2. For local testing only, register an App Check debug token in the Firebase console and put it in `.env.local` as `SAYABLE_APPCHECK_DEBUG_TOKEN=...` (see `.env.example`).
+3. Rebuild with `npm run build:dev`. The release build (`npm run build`) refuses to run while a token is set, so a token can never ship; see "App Check and release builds" in `docs/design.md`.
 
 For Gemini Nano, Chrome must have the on-device model. The popup shows a **Get the on-device model** button when Chrome can download it.
 
