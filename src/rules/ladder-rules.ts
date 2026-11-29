@@ -1,0 +1,189 @@
+// Step 2 of the ladder: fixed rules that name a control without any model.
+// High confidence: a child title, SVG <title>/<desc>, or the icon dictionary.
+// Medium confidence: words from attributes, link targets, and field hints.
+
+import type { Confidence } from "../shared/contracts";
+import { iconNamesFromClasses, isMaterialIconElement, lookupIcon } from "./icon-dictionary";
+
+export interface RuleResult {
+  label: string;
+  confidence: Confidence;
+  /** Which rule fired, for tests and the review list. */
+  rule: string;
+}
+
+const clean = (s: string | null | undefined): string => (s ?? "").replace(/\s+/g, " ").trim();
+const capitalize = (s: string): string => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
+
+/** Words that carry no meaning in attribute names like "download-btn" or "js-share-icon". */
+const NOISE_WORDS = new Set([
+  "btn", "button", "icon", "icons", "ico", "link", "js", "test", "testid", "id", "cta", "action", "click", "toggle",
+  "svg", "img", "el", "wrapper", "container", "trigger", "item", "nav", "primary", "secondary", "small", "large",
+  "lg", "sm", "md", "the", "a", "an", "c", "ui", "component", "control",
+]);
+
+/** "downloadStatement-btn" gives "Download statement". Returns "" when nothing meaningful is left. */
+export function wordsFromAttribute(value: string): string {
+  const words = value
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .split(/[\s_\-.:/]+/)
+    .map((w) => w.toLowerCase())
+    .filter((w) => w && !NOISE_WORDS.has(w) && !/^\d+$/.test(w));
+  return capitalize(words.slice(0, 4).join(" "));
+}
+
+const FILE_TYPES: Record<string, string> = { pdf: "PDF", csv: "CSV", doc: "Word", docx: "Word", xls: "Excel", xlsx: "Excel", zip: "ZIP", txt: "Text" };
+
+const singular = (w: string): string => (w.endsWith("ies") ? `${w.slice(0, -3)}y` : w.endsWith("s") ? w.slice(0, -1) : w);
+
+/** "/statements/2026-10.pdf" gives "Statement 2026-10 PDF". "/" gives "Home". */
+export function nameFromLinkTarget(href: string, downloadAttr: string | null, base = "https://example.invalid/"): string {
+  let url: URL;
+  try {
+    url = new URL(href, base);
+  } catch {
+    return "";
+  }
+  if (!/^https?:$/.test(url.protocol)) {
+    if (url.protocol === "mailto:") return "Email";
+    if (url.protocol === "tel:") return "Call";
+    return "";
+  }
+  const segments = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  const fileName = clean(downloadAttr) || segments[segments.length - 1] || "";
+  if (!fileName) return url.hash && url.pathname === new URL(base).pathname ? "" : "Home";
+  const dot = fileName.lastIndexOf(".");
+  const ext = dot > 0 ? fileName.slice(dot + 1).toLowerCase() : "";
+  let stem = dot > 0 && FILE_TYPES[ext] ? fileName.slice(0, dot) : fileName.replace(/\.(html?|php|aspx?)$/i, "");
+  // Keep "2026-10" together, but turn "my-statements" into "my statements".
+  stem = stem.replace(/([A-Za-z])[-_]+|[-_]+([A-Za-z])/g, (_m, a: string | undefined, b: string | undefined) => `${a ?? ""} ${b ?? ""}`);
+  stem = clean(stem);
+  const parent = segments.length >= 2 ? segments[segments.length - 2]! : "";
+  if (!/[a-z]/i.test(stem) && /^[a-z-]+$/i.test(parent)) stem = `${singular(parent.replace(/-/g, " "))} ${stem}`;
+  if (!/[a-z]/i.test(stem)) return "";
+  const words = capitalize(stem.toLowerCase().replace(/\b(pdf|csv)\b/g, (m) => m.toUpperCase()));
+  return FILE_TYPES[ext] ? `${words} ${FILE_TYPES[ext]}` : words;
+}
+
+const AUTOCOMPLETE: Record<string, string> = {
+  email: "Email", tel: "Phone", "tel-national": "Phone", name: "Full name", "given-name": "First name",
+  "family-name": "Last name", "street-address": "Street address", "address-line1": "Street address",
+  "address-line2": "Address line 2", "address-level2": "City", "address-level1": "State", "postal-code": "ZIP code",
+  country: "Country", "country-name": "Country", username: "Username", "current-password": "Password",
+  "new-password": "New password", "one-time-code": "One-time code", "cc-number": "Card number", "cc-exp": "Card expiry",
+  "cc-csc": "Security code", "cc-name": "Name on card", bday: "Birthday", organization: "Company", url: "Website",
+};
+const INPUT_TYPES: Record<string, string> = { email: "Email", tel: "Phone", search: "Search", password: "Password", url: "Website", date: "Date" };
+
+/** Finds the icon key of a control: an icon-font class, a Material ligature, a <use> id, or an <ion-icon> name. */
+export function findIconNames(el: Element): string[] {
+  const names: string[] = [];
+  const nodes = [el, ...Array.from(el.querySelectorAll("*"))].slice(0, 20);
+  for (const node of nodes) {
+    if (isMaterialIconElement(node)) names.push(clean(node.textContent));
+    names.push(...iconNamesFromClasses(node.classList));
+    const dataIcon = node.getAttribute("data-icon");
+    if (dataIcon) names.push(dataIcon.replace(/^(fa|bi|icon)-/, ""));
+    if (node.tagName.toLowerCase() === "ion-icon") names.push(node.getAttribute("name") ?? "");
+    if (node.tagName.toLowerCase() === "use") {
+      const href = node.getAttribute("href") ?? node.getAttribute("xlink:href") ?? "";
+      const id = href.split("#")[1];
+      if (id) names.push(id.replace(/^(icon|i|svg|ico|sprite)[-_]/i, ""));
+    }
+  }
+  return names.filter(Boolean);
+}
+
+const inShareGroup = (el: Element): boolean => !!el.closest('[class*="share" i], [aria-label*="share" i], [id*="share" i]');
+
+function isField(el: Element): el is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement {
+  return ["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName);
+}
+
+/** Text right before a field that looks like a label: a previous sibling element or text node, 40 characters or fewer. */
+function adjacentLabelText(el: Element): string {
+  let prev: Node | null = el.previousSibling;
+  while (prev && prev.nodeType === 3 && !clean(prev.textContent)) prev = prev.previousSibling;
+  const text = prev ? clean(prev.textContent) : "";
+  return text && text.length <= 40 ? text.replace(/[:*]+$/, "").trim() : "";
+}
+
+/** Runs the step-2 rules in the spec's order. Returns null when no rule names the control. */
+export function nameByRules(el: Element): RuleResult | null {
+  const doc = el.ownerDocument;
+
+  // A title on a child (the element's own title is already its accessible name).
+  const titled = el.querySelector("[title]:not(svg title)");
+  const childTitle = clean(titled?.getAttribute("title"));
+  if (childTitle) return { label: childTitle, confidence: "high", rule: "title" };
+
+  const describedBy = clean(el.getAttribute("aria-describedby"))
+    .split(" ")
+    .map((id) => clean(doc.getElementById(id)?.textContent))
+    .filter(Boolean)
+    .join(" ");
+  if (describedBy && describedBy.length <= 40) return { label: describedBy, confidence: "medium", rule: "aria-describedby" };
+
+  const svgText = clean(el.querySelector("svg title")?.textContent) || clean(el.querySelector("svg desc")?.textContent);
+  if (svgText) return { label: capitalize(svgText), confidence: "high", rule: "svg-title" };
+
+  const imgAlt = clean(el.querySelector("img[alt]")?.getAttribute("alt"));
+  if (imgAlt) return { label: imgAlt, confidence: "high", rule: "img-alt" };
+
+  const share = inShareGroup(el);
+  for (const name of findIconNames(el)) {
+    const hit = lookupIcon(name, share);
+    if (hit) return { label: hit.label, confidence: "high", rule: "icon-dictionary" };
+  }
+
+  for (const attr of ["data-icon", "data-testid", "data-action", "data-test", "data-qa"]) {
+    const value = el.getAttribute(attr);
+    const words = value ? wordsFromAttribute(value) : "";
+    if (words && words.length <= 40) return { label: words, confidence: "medium", rule: `attr:${attr}` };
+  }
+
+  if (el.tagName === "A" && el.getAttribute("href")) {
+    const label = nameFromLinkTarget(el.getAttribute("href")!, el.getAttribute("download"), doc.baseURI);
+    if (label) return { label, confidence: "medium", rule: "link-target" };
+  }
+
+  if (isField(el)) {
+    const placeholder = clean(el.getAttribute("placeholder"));
+    if (placeholder) return { label: placeholder.replace(/(\.\.\.|…)$/, ""), confidence: "medium", rule: "placeholder" };
+    const adjacent = adjacentLabelText(el);
+    if (adjacent) return { label: adjacent, confidence: "medium", rule: "adjacent-text" };
+    const token = clean(el.getAttribute("autocomplete")).split(" ").pop() ?? "";
+    if (AUTOCOMPLETE[token]) return { label: AUTOCOMPLETE[token]!, confidence: "medium", rule: "autocomplete" };
+    const type = (el.getAttribute("type") ?? "").toLowerCase();
+    if (INPUT_TYPES[type]) return { label: INPUT_TYPES[type]!, confidence: "medium", rule: "input-type" };
+    const nameWords = wordsFromAttribute(el.getAttribute("name") ?? "");
+    if (nameWords.length >= 3) return { label: nameWords, confidence: "medium", rule: "attr:name" };
+  }
+
+  return null;
+}
+
+/** The icon key used in the prompt and cache key, or "" when the control has no recognizable icon. */
+export function iconKeyOf(el: Element): string {
+  const names = findIconNames(el);
+  if (names[0]) return names[0];
+  const path = el.querySelector("svg path")?.getAttribute("d");
+  if (path) return `svg:${fnv1a(normalizeSvgPath(path))}`;
+  const img = el.querySelector("img")?.getAttribute("src");
+  if (img) return `img:${img.split("?")[0]!.split("/").pop()}`;
+  return "";
+}
+
+/** Rounds numbers to 1 decimal so tiny export differences give the same icon hash. */
+export function normalizeSvgPath(d: string): string {
+  return d.replace(/-?\d*\.?\d+(e-?\d+)?/gi, (n) => String(Math.round(Number(n) * 10) / 10)).replace(/\s+/g, " ").trim();
+}
+
+export function fnv1a(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
