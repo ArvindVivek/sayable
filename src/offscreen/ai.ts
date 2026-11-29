@@ -30,6 +30,7 @@ import {
   type LabelResult,
   type RemoteConfigValues,
 } from "../shared/contracts";
+import { crossCheck } from "../shared/agree";
 import { buildPrompt, meetsFloor, parseLabels, SYSTEM_PROMPT } from "../shared/labels";
 import { hostIsSensitive } from "../rules/privacy";
 
@@ -261,17 +262,49 @@ function stripImages(req: LabelRequest): LabelRequest {
 
 // ---------------------------------------------------------------- the ladder, steps 3-5
 
-/** Steps 3-4 on the device only. Returns an empty result, never the cloud, when Nano is not ready. */
-export async function nameOnDevice(req: LabelRequest): Promise<LabelResponse> {
-  if (!(await deviceReady())) return { labels: [], skipped: "device-not-ready" };
-  const r = stripImages(req);
-  if (!config) return { labels: await rawDevicePrompt(r) };
-  const result = await withTimeout(deviceModel().generateContent(promptParts(r)));
+/** One on-device answer through Firebase AI Logic, with the private-page tripwire. */
+async function deviceGenerate(req: LabelRequest): Promise<LabelResult[]> {
+  const result = await withTimeout(deviceModel().generateContent(promptParts(req)));
   if (result.response.inferenceSource !== InferenceSource.ON_DEVICE) {
     console.error("[Sayable] privacy tripwire", result.response.inferenceSource);
     throw new PrivacyBreach(result.response.inferenceSource);
   }
-  return { labels: parseLabels(result.response.text(), r, "device") };
+  return parseLabels(result.response.text(), req, "device");
+}
+
+const textOnly = (req: LabelRequest): LabelRequest => ({ ...req, controls: req.controls.map(({ pngBase64: _png, ...c }) => c) });
+
+/** A failed answer (a timeout, say) counts as no answer, so the cross-check caps those names at low. */
+async function answerOrNone(ask: () => Promise<LabelResult[]>, step: string): Promise<LabelResult[]> {
+  try {
+    return await ask();
+  } catch (err) {
+    if (err instanceof PrivacyBreach) throw err;
+    console.info(`[Sayable] Nano ${step} answer failed`, err);
+    return [];
+  }
+}
+
+/**
+ * Steps 3 and 4 as two answers, text only and then with the image crops, cross-checked (src/shared/agree.ts).
+ * A Nano name is applied only when both answers back it; when Remote Config stops the ladder at step 3, or a
+ * control has no crop, there is only one answer and the name stays at low.
+ */
+async function deviceAnswers(
+  req: LabelRequest,
+  ask: (q: LabelRequest) => Promise<LabelResult[]>,
+  imageAnswer?: (q: LabelRequest) => Promise<LabelResult[]>,
+): Promise<LabelResult[]> {
+  const text = await answerOrNone(() => ask(textOnly(req)), "text");
+  const withCrops = rcValues.max_ladder_step >= 4 ? req.controls.filter((c) => c.pngBase64) : [];
+  const image = withCrops.length ? await answerOrNone(() => (imageAnswer ?? ask)({ ...req, controls: withCrops }), "image") : [];
+  return crossCheck(image, text, req.controls, req.pageTitle);
+}
+
+/** Steps 3-4 on the device only. Returns an empty result, never the cloud, when Nano is not ready. */
+export async function nameOnDevice(req: LabelRequest): Promise<LabelResponse> {
+  if (!(await deviceReady())) return { labels: [], skipped: "device-not-ready" };
+  return { labels: await deviceAnswers(req, config ? deviceGenerate : rawDevicePrompt) };
 }
 
 /**
@@ -301,15 +334,14 @@ export async function nameHybrid(req: LabelRequest): Promise<LabelResponse> {
   let labels: LabelResult[] = [];
 
   if (await deviceReady()) {
-    const result = await withTimeout(hybridModel().generateContent(promptParts(r)));
-    const source = result.response.inferenceSource === InferenceSource.ON_DEVICE ? "device" : "cloud";
-    labels = parseLabels(result.response.text(), r, source);
-    if (source === "cloud") {
-      return {
-        labels,
-        cloudLog: { request: buildPrompt(r), response: result.response.text(), inferenceSource: String(result.response.inferenceSource) },
-      };
-    }
+    // Steps 3-4, cross-checked like on a private page. The image answer goes through PREFER_ON_DEVICE; in the
+    // rare case it was answered in the cloud anyway, it is dropped and those controls go to step 5 below.
+    labels = await deviceAnswers(r, deviceGenerate, async (q) => {
+      const result = await withTimeout(hybridModel().generateContent(promptParts(q)));
+      if (result.response.inferenceSource === InferenceSource.ON_DEVICE) return parseLabels(result.response.text(), q, "device");
+      console.info("[Sayable] the hybrid image answer came from the cloud; using step 5 instead");
+      return [];
+    });
   }
 
   const floor = rcValues.min_inject_confidence;

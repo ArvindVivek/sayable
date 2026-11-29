@@ -49,6 +49,9 @@ const request = (isPrivate: boolean, cloudAllowed = true): LabelRequest => ({
   controls: [{ id: "c1", tag: '<button class="tb-1">', iconKey: "svg:1a2b", heading: "Statements", nearbyText: [], position: "1st of 6 buttons in toolbar", formContext: "" }],
 });
 
+/** The same request with an image crop on every control, so Nano gives both a text and an image answer. */
+const withCrop = (req: LabelRequest): LabelRequest => ({ ...req, controls: req.controls.map((c) => ({ ...c, pngBase64: "iVBORw0KGgo=" })) });
+
 const answer = (source: string, label = "Download statement") => ({
   response: { inferenceSource: source, text: () => JSON.stringify({ labels: [{ id: "c1", label, confidence: "high" }] }) },
 });
@@ -98,14 +101,34 @@ describe("private pages: on device or nothing", () => {
   it("with Nano ready, uses only an ONLY_ON_DEVICE model on an app without App Check", async () => {
     installLanguageModel("available");
     sdk.generate.mockResolvedValue(answer(InferenceSource.ON_DEVICE));
-    const r = await labelBatch(request(true));
-    expect(r.labels).toEqual([{ id: "c1", label: "Download statement", confidence: "high", source: "device" }]);
-    expect(modesUsed()).toEqual([InferenceMode.ONLY_ON_DEVICE]);
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const r = await labelBatch(withCrop(request(true)));
+    // Both answers agree; "statement" comes only from the heading, so the page-noun guard lowers high to medium
+    // (still applied, since min_inject_confidence is medium).
+    expect(r.labels).toEqual([{ id: "c1", label: "Download statement", confidence: "medium", source: "device" }]);
+    // Step 3 (text only), then step 4 (with the crop), both on the device.
+    expect(modesUsed()).toEqual([InferenceMode.ONLY_ON_DEVICE, InferenceMode.ONLY_ON_DEVICE]);
     expect(sdk.initializeApp.mock.calls.map((c) => c[1])).toEqual(["sayable-device"]);
     expect(sdk.initializeAppCheck).not.toHaveBeenCalled();
     expect(sdk.fetchAndActivate).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(r.cloudLog).toBeUndefined();
+  });
+
+  it("caps a Nano name at low (never applied) when text and image disagree or only one answer exists", async () => {
+    installLanguageModel("available");
+    sdk.generate
+      .mockResolvedValueOnce(answer(InferenceSource.ON_DEVICE, "Download statement"))
+      .mockResolvedValueOnce(answer(InferenceSource.ON_DEVICE, "Print"));
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const disagree = await labelBatch(withCrop(request(true)));
+    expect(disagree.labels).toEqual([{ id: "c1", label: "Print", confidence: "low", source: "device" }]);
+
+    sdk.generate.mockReset().mockResolvedValue(answer(InferenceSource.ON_DEVICE));
+    const noCrop = await labelBatch(request(true));
+    expect(noCrop.labels).toEqual([{ id: "c1", label: "Download statement", confidence: "low", source: "device" }]);
+    expect(sdk.generate).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("throws the privacy tripwire if the SDK answers from the cloud anyway (issue #10635)", async () => {
@@ -140,20 +163,35 @@ describe("public pages", () => {
   it("with Nano ready and a confident answer, never reach the cloud step", async () => {
     installLanguageModel("available");
     sdk.generate.mockResolvedValue(answer(InferenceSource.ON_DEVICE));
-    const r = await labelBatch(request(false));
-    expect(modesUsed()).toEqual([InferenceMode.PREFER_ON_DEVICE]);
+    const r = await labelBatch(withCrop(request(false)));
+    // Step 3 text answer on the device, step 4 image answer through the hybrid model; they agree.
+    expect(modesUsed()).toEqual([InferenceMode.ONLY_ON_DEVICE, InferenceMode.PREFER_ON_DEVICE]);
     expect(r.labels[0]?.source).toBe("device");
     expect(r.cloudLog).toBeUndefined();
   });
 
   it("send only low-confidence controls on to the cloud", async () => {
     installLanguageModel("available");
+    const low = { response: { inferenceSource: InferenceSource.ON_DEVICE, text: () => '{"labels":[{"id":"c1","label":"Arrow","confidence":"low"}]}' } };
     sdk.generate
-      .mockResolvedValueOnce({ response: { inferenceSource: InferenceSource.ON_DEVICE, text: () => '{"labels":[{"id":"c1","label":"Arrow","confidence":"low"}]}' } })
+      .mockResolvedValueOnce(low)
+      .mockResolvedValueOnce(low)
       .mockResolvedValueOnce(answer(InferenceSource.IN_CLOUD, "Next slide"));
-    const r = await labelBatch(request(false));
-    expect(modesUsed()).toEqual([InferenceMode.PREFER_ON_DEVICE, InferenceMode.ONLY_IN_CLOUD]);
+    const r = await labelBatch(withCrop(request(false)));
+    expect(modesUsed()).toEqual([InferenceMode.ONLY_ON_DEVICE, InferenceMode.PREFER_ON_DEVICE, InferenceMode.ONLY_IN_CLOUD]);
     expect(r.labels).toEqual([{ id: "c1", label: "Next slide", confidence: "high", source: "cloud" }]);
+  });
+
+  it("send a Nano name the two answers disagree on to the cloud instead of applying it", async () => {
+    installLanguageModel("available");
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    sdk.generate
+      .mockResolvedValueOnce(answer(InferenceSource.ON_DEVICE, "Add to wishlist"))
+      .mockResolvedValueOnce(answer(InferenceSource.ON_DEVICE, "Download Jacket"))
+      .mockResolvedValueOnce(answer(InferenceSource.IN_CLOUD, "Add to wishlist"));
+    const r = await labelBatch(withCrop(request(false)));
+    expect(modesUsed()).toEqual([InferenceMode.ONLY_ON_DEVICE, InferenceMode.PREFER_ON_DEVICE, InferenceMode.ONLY_IN_CLOUD]);
+    expect(r.labels).toEqual([{ id: "c1", label: "Add to wishlist", confidence: "high", source: "cloud" }]);
   });
 });
 
