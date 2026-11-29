@@ -58,10 +58,31 @@ async function handleLabel(req: LabelRequest, screenshot?: string): Promise<Labe
   }
 }
 
-chrome.runtime.onMessage.addListener((msg: Message, _sender, sendResponse) => {
-  if (!("target" in msg) || msg.target !== "offscreen") return false;
+/**
+ * Only the extension's own pages (in practice the service worker) may talk to the offscreen document.
+ * A content script carries `sender.tab`, and could otherwise send `target: "offscreen"` straight here
+ * and skip the service worker's privacy record.
+ */
+export function isTrustedSender(sender: chrome.runtime.MessageSender): boolean {
+  if (sender.tab || sender.id !== chrome.runtime.id || !sender.url) return false;
+  return sender.url.startsWith(chrome.runtime.getURL(""));
+}
+
+/** Fail closed: a request the service worker did not vouch for is named on the device only. */
+export function privacyChecked(msg: Extract<Message, { type: "offscreen-label" }>): LabelRequest {
+  if (msg.enforcedBy === "service-worker") return msg.request;
+  console.warn("[Sayable] offscreen request without a privacy check; naming on the device only");
+  return { ...msg.request, isPrivate: true, cloudAllowed: false };
+}
+
+export function handleMessage(msg: Message, sender: chrome.runtime.MessageSender, sendResponse: (r: unknown) => void): boolean {
+  if (!msg || !("target" in msg) || msg.target !== "offscreen") return false;
+  if (!isTrustedSender(sender)) {
+    console.warn("[Sayable] offscreen refused a message from", sender.url ?? "unknown sender");
+    return false;
+  }
   if (msg.type === "offscreen-label") {
-    void handleLabel(msg.request, msg.screenshot).then(sendResponse);
+    void handleLabel(privacyChecked(msg), msg.screenshot).then(sendResponse);
     return true;
   }
   if (msg.type === "offscreen-rc") {
@@ -69,4 +90,6 @@ chrome.runtime.onMessage.addListener((msg: Message, _sender, sendResponse) => {
     return false;
   }
   return false;
-});
+}
+
+chrome.runtime.onMessage.addListener(handleMessage);

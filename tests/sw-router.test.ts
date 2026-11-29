@@ -115,6 +115,7 @@ describe("per-tab privacy kept by the service worker (stale verdict fix)", () =>
     await report(fake, 0, TOP);
     await ask(fake);
     expect(fake.offscreen[0]!.request).toMatchObject({ isPrivate: false, cloudAllowed: true });
+    expect(fake.offscreen[0]!.enforcedBy).toBe("service-worker");
   });
 
   it("after a late private signal, a forged isPrivate=false request is served on-device only", async () => {

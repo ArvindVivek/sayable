@@ -161,7 +161,11 @@ export type Message =
   | { type: "label-request"; request: LabelRequest }
   | { type: "labels-applied"; counts: Record<LabelSource, number>; unnamed: number }
   /** `screenshot` is a captureVisibleTab data URL; the offscreen document crops each control's `rect` from it. */
-  | { type: "offscreen-label"; target: "offscreen"; request: LabelRequest; screenshot?: string }
+  /**
+   * `enforcedBy` says the service worker applied its own privacy record to `request`. The offscreen
+   * document treats a request without it as private (on-device only).
+   */
+  | { type: "offscreen-label"; target: "offscreen"; request: LabelRequest; screenshot?: string; enforcedBy?: "service-worker" }
   | { type: "offscreen-rc"; target: "offscreen" }
   | { type: "get-tab-state"; tabId: number }
   | { type: "rename-focused" };

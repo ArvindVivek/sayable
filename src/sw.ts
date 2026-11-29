@@ -242,6 +242,7 @@ async function onLabelRequest(msg: Extract<Message, { type: "label-request" }>, 
       target: "offscreen",
       request,
       screenshot,
+      enforcedBy: "service-worker",
     } satisfies Message)) as LabelResponse;
   } catch (err) {
     console.warn("[Sayable] offscreen naming failed", err);
