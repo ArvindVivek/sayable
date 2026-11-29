@@ -12,7 +12,8 @@
     "isolatedModules": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": { "#firebase-config": ["./src/offscreen/firebase-config.example.ts"] }
   },
   "include": ["src", "tests", "vitest.config.ts"]
 }

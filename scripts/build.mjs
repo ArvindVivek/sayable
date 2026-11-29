@@ -14,7 +14,7 @@ const exampleConfig = join(root, "src/offscreen/firebase-config.example.ts");
 const firebaseConfigPlugin = {
   name: "firebase-config",
   setup(b) {
-    b.onResolve({ filter: /^\.\/firebase-config$/ }, () => ({
+    b.onResolve({ filter: /^#firebase-config$/ }, () => ({
       path: existsSync(realConfig) ? realConfig : exampleConfig,
     }));
   },

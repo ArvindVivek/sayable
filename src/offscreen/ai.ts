@@ -1,0 +1,295 @@
+// All AI for Sayable lives here, in the offscreen document. This is the only file that imports Firebase.
+//
+// Routing:
+//  - Private pages (and public pages with the cloud switch off) call ONLY nameOnDevice(): a manual
+//    `'LanguageModel' in self` + availability() gate, then an ONLY_ON_DEVICE model, or nothing.
+//    This works around firebase-js-sdk issue #10635, where ONLY_ON_DEVICE can silently use the cloud.
+//  - Public pages with the cloud allowed call nameHybrid(): PREFER_ON_DEVICE for steps 3-4, then
+//    ONLY_IN_CLOUD with a stronger prompt for the controls still unnamed (step 5).
+
+import { initializeApp, type FirebaseApp, type FirebaseOptions } from "firebase/app";
+import { CustomProvider, initializeAppCheck } from "firebase/app-check";
+import {
+  getAI,
+  getGenerativeModel,
+  GoogleAIBackend,
+  InferenceMode,
+  InferenceSource,
+  type GenerativeModel,
+  type Part,
+} from "firebase/ai";
+import { fetchAndActivate, getRemoteConfig, getValue } from "firebase/remote-config";
+import { firebaseConfig } from "#firebase-config";
+import {
+  LABEL_SCHEMA,
+  RC_DEFAULTS,
+  type Confidence,
+  type DeviceStatus,
+  type LabelRequest,
+  type LabelResponse,
+  type LabelResult,
+  type RemoteConfigValues,
+} from "../shared/contracts";
+import { buildPrompt, meetsFloor, parseLabels, SYSTEM_PROMPT } from "../shared/labels";
+
+/** Thrown when a private-page request comes back from anywhere but the device. Never swallowed silently. */
+export class PrivacyBreach extends Error {
+  constructor(source: unknown) {
+    super(`Private-page request returned inferenceSource=${String(source)}; result discarded.`);
+    this.name = "PrivacyBreach";
+  }
+}
+
+const LM_OPTS = {
+  expectedInputs: [{ type: "text" as const, languages: ["en"] }, { type: "image" as const }],
+  expectedOutputs: [{ type: "text" as const, languages: ["en"] }],
+};
+
+/** Model calls give up after this long so one slow prompt cannot stall the page. */
+const MODEL_TIMEOUT_MS = 20_000;
+
+let config: FirebaseOptions | null = firebaseConfig;
+let rcValues: RemoteConfigValues = { ...RC_DEFAULTS };
+let rcLoaded = false;
+let deviceApp: FirebaseApp | null = null;
+let cloudApp: FirebaseApp | null = null;
+
+/** Test hook: lets tests pretend a Firebase project is set up, with the SDK mocked. */
+export function setFirebaseConfigForTests(c: FirebaseOptions | null): void {
+  config = c;
+  deviceApp = null;
+  cloudApp = null;
+  rcValues = { ...RC_DEFAULTS };
+  rcLoaded = false;
+}
+
+export const isCloudConfigured = (): boolean => config !== null;
+export const remoteConfigValues = (): RemoteConfigValues => rcValues;
+
+// ---------------------------------------------------------------- on-device gate
+
+export async function deviceStatus(): Promise<DeviceStatus> {
+  if (!("LanguageModel" in self)) return "unavailable";
+  try {
+    return await LanguageModel.availability(LM_OPTS);
+  } catch {
+    return "unknown";
+  }
+}
+
+/** The #10635 gate. Private pages only reach a model when this is true. */
+export async function deviceReady(): Promise<boolean> {
+  if (!("LanguageModel" in self)) return false;
+  try {
+    return (await LanguageModel.availability(LM_OPTS)) === "available";
+  } catch {
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------- Firebase setup
+
+/**
+ * Two Firebase apps on purpose. The device app has no App Check and no Remote Config, so a private
+ * page never triggers a token exchange or any other request. The cloud app carries App Check.
+ */
+function getDeviceApp(): FirebaseApp {
+  deviceApp ??= initializeApp(config!, "sayable-device");
+  return deviceApp;
+}
+
+function getCloudApp(): FirebaseApp {
+  if (cloudApp) return cloudApp;
+  cloudApp = initializeApp(config!, "sayable-cloud");
+  const debugToken = typeof __APPCHECK_DEBUG_TOKEN__ === "string" ? __APPCHECK_DEBUG_TOKEN__ : "";
+  if (debugToken) {
+    // Must be set before initializeAppCheck. reCAPTCHA cannot load in MV3, so the debug provider is used.
+    (self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN: string }).FIREBASE_APPCHECK_DEBUG_TOKEN = debugToken;
+    initializeAppCheck(cloudApp, {
+      provider: new CustomProvider({ getToken: () => Promise.reject(new Error("debug provider only")) }),
+      isTokenAutoRefreshEnabled: true,
+    });
+  }
+  return cloudApp;
+}
+
+/** Remote Config for the public path only. Falls back to in-code defaults on any failure. */
+async function loadRemoteConfig(): Promise<void> {
+  if (rcLoaded || !config) return;
+  rcLoaded = true;
+  try {
+    const rc = getRemoteConfig(getCloudApp());
+    rc.settings.minimumFetchIntervalMillis = 60 * 60 * 1000;
+    rc.defaultConfig = {
+      ...RC_DEFAULTS,
+      extra_private_hosts: JSON.stringify(RC_DEFAULTS.extra_private_hosts),
+    };
+    await fetchAndActivate(rc);
+    const floor = getValue(rc, "min_inject_confidence").asString() as Confidence;
+    let extra: string[] = [];
+    try {
+      extra = JSON.parse(getValue(rc, "extra_private_hosts").asString()) as string[];
+    } catch {
+      extra = [];
+    }
+    rcValues = {
+      cloud_enabled: getValue(rc, "cloud_enabled").asBoolean(),
+      cloud_model: getValue(rc, "cloud_model").asString() || RC_DEFAULTS.cloud_model,
+      max_ladder_step: getValue(rc, "max_ladder_step").asNumber() || RC_DEFAULTS.max_ladder_step,
+      batch_size: getValue(rc, "batch_size").asNumber() || RC_DEFAULTS.batch_size,
+      min_inject_confidence: ["high", "medium"].includes(floor) ? floor : RC_DEFAULTS.min_inject_confidence,
+      extra_private_hosts: Array.isArray(extra) ? extra : [],
+      shared_cache_enabled: getValue(rc, "shared_cache_enabled").asBoolean(),
+      prompt_version: getValue(rc, "prompt_version").asString() || RC_DEFAULTS.prompt_version,
+    };
+  } catch (err) {
+    console.warn("[Sayable] Remote Config unavailable, using defaults", err);
+  }
+}
+
+const onDeviceParams = {
+  createOptions: {
+    ...LM_OPTS,
+    initialPrompts: [{ role: "system" as const, content: [{ type: "text" as const, value: SYSTEM_PROMPT }] }],
+  },
+  promptOptions: { responseConstraint: LABEL_SCHEMA },
+};
+
+const inCloudParams = () => ({
+  model: rcValues.cloud_model,
+  systemInstruction: SYSTEM_PROMPT,
+  generationConfig: { responseMimeType: "application/json", responseJsonSchema: LABEL_SCHEMA },
+});
+
+/** Private pages, behind deviceReady() only. */
+function deviceModel(): GenerativeModel {
+  return getGenerativeModel(getAI(getDeviceApp(), { backend: new GoogleAIBackend() }), {
+    mode: InferenceMode.ONLY_ON_DEVICE,
+    onDeviceParams,
+  });
+}
+
+/** Public pages, steps 3-4: Nano when it is ready, Gemini in the cloud otherwise. */
+export function hybridModel(): GenerativeModel {
+  return getGenerativeModel(getAI(getCloudApp(), { backend: new GoogleAIBackend() }), {
+    mode: InferenceMode.PREFER_ON_DEVICE,
+    onDeviceParams,
+    inCloudParams: inCloudParams(),
+  });
+}
+
+/** Public pages, step 5: the hard cases, cloud only. */
+function cloudModel(): GenerativeModel {
+  return getGenerativeModel(getAI(getCloudApp(), { backend: new GoogleAIBackend() }), {
+    mode: InferenceMode.ONLY_IN_CLOUD,
+    inCloudParams: inCloudParams(),
+  });
+}
+
+// ---------------------------------------------------------------- helpers
+
+function withTimeout<T>(p: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("model timed out")), MODEL_TIMEOUT_MS);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e: unknown) => {
+        clearTimeout(t);
+        reject(e instanceof Error ? e : new Error(String(e)));
+      },
+    );
+  });
+}
+
+/** Text plus PNG crops (PNG only: issue #10690 sends other image types to the cloud). */
+function promptParts(req: LabelRequest, forCloud = false): Array<string | Part> {
+  const parts: Array<string | Part> = [buildPrompt(req, forCloud)];
+  for (const c of req.controls) {
+    if (c.pngBase64) parts.push(`Image for ${c.id}:`, { type: "inlineData", inlineData: { mimeType: "image/png", data: c.pngBase64 } });
+  }
+  return parts;
+}
+
+function base64ToBlob(b64: string): Blob {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: "image/png" });
+}
+
+/** The raw Prompt API, for builds with no Firebase project. Strictly local. */
+async function rawDevicePrompt(req: LabelRequest): Promise<LabelResult[]> {
+  const session = await LanguageModel.create({ ...LM_OPTS, initialPrompts: [{ role: "system", content: SYSTEM_PROMPT }] });
+  try {
+    const content: Array<{ type: "text" | "image"; value: string | Blob }> = [{ type: "text", value: buildPrompt(req) }];
+    for (const c of req.controls) {
+      if (c.pngBase64) content.push({ type: "text", value: `Image for ${c.id}:` }, { type: "image", value: base64ToBlob(c.pngBase64) });
+    }
+    const text = await withTimeout(session.prompt([{ role: "user", content }], { responseConstraint: LABEL_SCHEMA }));
+    return parseLabels(text, req, "device");
+  } finally {
+    session.destroy();
+  }
+}
+
+function stripImages(req: LabelRequest): LabelRequest {
+  if (rcValues.max_ladder_step >= 4) return req;
+  return { ...req, controls: req.controls.map(({ pngBase64: _png, ...c }) => c) };
+}
+
+// ---------------------------------------------------------------- the ladder, steps 3-5
+
+/** Steps 3-4 on the device only. Returns an empty result, never the cloud, when Nano is not ready. */
+export async function nameOnDevice(req: LabelRequest): Promise<LabelResponse> {
+  if (!(await deviceReady())) return { labels: [], skipped: "device-not-ready" };
+  const r = stripImages(req);
+  if (!config) return { labels: await rawDevicePrompt(r) };
+  const result = await withTimeout(deviceModel().generateContent(promptParts(r)));
+  if (result.response.inferenceSource !== InferenceSource.ON_DEVICE) {
+    console.error("[Sayable] privacy tripwire", result.response.inferenceSource);
+    throw new PrivacyBreach(result.response.inferenceSource);
+  }
+  return { labels: parseLabels(result.response.text(), r, "device") };
+}
+
+function cloudPermitted(req: LabelRequest): boolean {
+  return config !== null && !req.isPrivate && req.cloudAllowed && rcValues.cloud_enabled && rcValues.max_ladder_step >= 5;
+}
+
+/** Public pages with the cloud allowed: steps 3-4 through PREFER_ON_DEVICE, then step 5 in the cloud. */
+export async function nameHybrid(req: LabelRequest): Promise<LabelResponse> {
+  if (req.isPrivate) throw new PrivacyBreach("nameHybrid called for a private page");
+  await loadRemoteConfig();
+  if (!cloudPermitted(req)) return nameOnDevice(req);
+  const r = stripImages(req);
+  let labels: LabelResult[] = [];
+
+  if (await deviceReady()) {
+    const result = await withTimeout(hybridModel().generateContent(promptParts(r)));
+    const source = result.response.inferenceSource === InferenceSource.ON_DEVICE ? "device" : "cloud";
+    labels = parseLabels(result.response.text(), r, source);
+    if (source === "cloud") {
+      return { labels, cloudLog: { request: buildPrompt(r), response: result.response.text() } };
+    }
+  }
+
+  const floor = rcValues.min_inject_confidence;
+  const hard = r.controls.filter((c) => !labels.some((l) => l.id === c.id && meetsFloor(l, floor)));
+  if (hard.length === 0) return { labels };
+
+  const hardReq = { ...r, controls: hard };
+  const result = await withTimeout(cloudModel().generateContent(promptParts(hardReq, true)));
+  const text = result.response.text();
+  const cloudLabels = parseLabels(text, hardReq, "cloud");
+  const merged = [...labels.filter((l) => !cloudLabels.some((c) => c.id === l.id && c.label)), ...cloudLabels.filter((c) => c.label)];
+  return { labels: merged, cloudLog: { request: buildPrompt(hardReq, true), response: text } };
+}
+
+/** Entry point for one batch. The private check happens here first, before anything else runs. */
+export async function labelBatch(req: LabelRequest): Promise<LabelResponse> {
+  if (req.isPrivate || !req.cloudAllowed || !config) return nameOnDevice(req);
+  return nameHybrid(req);
+}
