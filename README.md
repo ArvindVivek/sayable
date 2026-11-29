@@ -1,0 +1,121 @@
+# Sayable
+
+**Names for the buttons your screen reader just calls "button", on your device first.**
+
+A screen reader says "button, button, button" on a bank toolbar, and a voice-control user has nothing to say to click it. Sayable is a Chrome extension that gives those unnamed buttons, links, and fields a name, marks every name as a suggestion, and keeps private pages on your own computer.
+
+Image tools like Glance describe pictures. Sayable names the **controls you have to click**, for screen-reader *and* voice-control users.
+
+- Confusing links and buttons are the **#3** problem in WebAIM's Screen Reader User Survey #10, ahead of missing alt text.
+- WebAIM Million 2026 found empty buttons on **30.6%** of home pages and empty links on **46.3%**.
+
+Built for #BuildHybridAI 2026 with **Firebase AI Logic** hybrid inference: Gemini Nano in Chrome first, Gemini in the cloud only for public pages.
+
+![Name tags on the demo bank page](docs/screenshots/bank-tags.png)
+
+## For judges
+
+All Firebase AI Logic code is in one file, [`src/offscreen/ai.ts`](src/offscreen/ai.ts). It runs in an MV3 offscreen document.
+
+| What | Where |
+|---|---|
+| `firebase/ai` imported (`getAI`, `getGenerativeModel`, `GoogleAIBackend`, `InferenceMode`, `InferenceSource`) | [`src/offscreen/ai.ts:12`](src/offscreen/ai.ts#L12) (import ends at line 20) |
+| Private pages: `InferenceMode.ONLY_ON_DEVICE` model | [`src/offscreen/ai.ts:165`](src/offscreen/ai.ts#L165) |
+| Public pages: `InferenceMode.PREFER_ON_DEVICE` model (Nano, cloud fallback) | [`src/offscreen/ai.ts:173`](src/offscreen/ai.ts#L173) |
+| Public hard cases: `InferenceMode.ONLY_IN_CLOUD` model | [`src/offscreen/ai.ts:182`](src/offscreen/ai.ts#L182) |
+| `generateContent()` on device (private pages) | [`src/offscreen/ai.ts:250`](src/offscreen/ai.ts#L250) |
+| `generateContent()` hybrid (public pages) | [`src/offscreen/ai.ts:271`](src/offscreen/ai.ts#L271) |
+| `generateContent()` cloud, hard cases only | [`src/offscreen/ai.ts:284`](src/offscreen/ai.ts#L284) |
+| `inferenceSource` read as a privacy tripwire (private page answered from the cloud: thrown away) | [`src/offscreen/ai.ts:251`](src/offscreen/ai.ts#L251) |
+| `inferenceSource` read to count device vs. cloud and set the popup badge | [`src/offscreen/ai.ts:272`](src/offscreen/ai.ts#L272) |
+| Manual on-device gate (`'LanguageModel' in self` + `availability()`), works around SDK issue #10635 | [`src/offscreen/ai.ts:81`](src/offscreen/ai.ts#L81) |
+| App Check (debug provider; reCAPTCHA cannot load in MV3) | [`src/offscreen/ai.ts:108`](src/offscreen/ai.ts#L108) |
+| Remote Config (model name, kill switch, confidence floor, extra private hosts) | [`src/offscreen/ai.ts:128`](src/offscreen/ai.ts#L128) |
+| The ladder entry point: private check first | [`src/offscreen/ai.ts:292`](src/offscreen/ai.ts#L292) |
+
+## How names are chosen (routing policy)
+
+Each unnamed control climbs a five-step ladder and stops at the first step that gives a confident name.
+
+| Step | What | Where it runs | Private page | Public page |
+|---|---|---|---|---|
+| 1 | The control already has a name (`aria-label`, `<label>`, text, `title`) | Your browser | Skipped, never touched | Skipped, never touched |
+| 2 | Rules: icon class names (about 50 icon names from Font Awesome, Material, Bootstrap Icons, Lucide), link targets, `data-testid`, form `autocomplete` and `name` | Your browser | Yes | Yes |
+| 3 | Gemini Nano with the control's text context | Your computer | Yes (`ONLY_ON_DEVICE`, behind a manual gate) | Yes (`PREFER_ON_DEVICE`) |
+| 4 | Gemini Nano with a small picture of the control | Your computer | Yes | Yes |
+| 5 | Gemini in the cloud via Firebase AI Logic | Google's cloud | **Never** | Only if you allow it and Remote Config `cloud_enabled` is on |
+
+A page is **private** when it has a password or payment field, is on a bank, health, webmail, or payment host list, is a local or internal address, is in an incognito window, or you switched on "Keep this site on my device". An iframe is private if it or its top page is. Private pages never reach the cloud: the check runs in the content script, again in the service worker, and again in the offscreen document, and a cloud answer for a private page is thrown away.
+
+Only names at **medium** or **high** confidence are applied. Each one is set as `aria-label` with `aria-description="suggested"`, so a screen reader says "Download statement, button, suggested". Sayable never overwrites a name the site set, and when the site adds its own name later, Sayable removes its name and the site's wins.
+
+## Not an overlay
+
+1. **You install it and can switch it off per site.** Site owners cannot buy it or point to it as a fix.
+2. **It only fills in names that are empty.** It never changes an existing name, role, focus order, or keyboard shortcut, and it adds no widgets to the page.
+3. **It tells you when it is guessing.** Every added name carries "suggested". You can fix any name with Alt+Shift+N, or clear the box to remove it for good, and your name always wins.
+4. **It is not a compliance claim.** If your users need this, your site is broken.
+
+## Try it (load unpacked)
+
+1. `npm install`, then `npm run build`. This writes the extension to `dist/`.
+2. In Chrome 138 or later, open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked**, and choose the `dist/` folder.
+3. Serve the demo pages: `npx http-server test-site -p 8080` (or any static server), then open `http://localhost:8080/bank.html`, `shop.html`, and `form.html`.
+4. Click the Sayable icon to see the counts, and switch on **Show names on screen** to see the tags.
+
+Without a Firebase config, Sayable runs steps 1 to 4 (rules and Gemini Nano). To turn on the cloud step:
+
+1. Copy `src/offscreen/firebase-config.example.ts` to `src/offscreen/firebase-config.ts` (git-ignored) and paste your Firebase web app config.
+2. Register an App Check debug token in the Firebase console and put it in `.env.local` as `SAYABLE_APPCHECK_DEBUG_TOKEN=...` (see `.env.example`).
+3. Rebuild.
+
+For Gemini Nano, Chrome must have the on-device model. The popup shows a **Get the on-device model** button when Chrome can download it.
+
+Note: the demo pages on `localhost` count as private (a local address), so they only ever use rules and Nano. Host them on a public URL to see the cloud step.
+
+## Checks
+
+| Command | Result (2026-11-28) |
+|---|---|
+| `npm test` | 178/178 tests in 11 files, no network and no keys |
+| `npm run typecheck` | 0 errors |
+| `npm run lint` | 0 errors |
+| `npm run build` | `dist/manifest.json` and bundles, built without a Firebase config |
+| `npm run gate` | all four above |
+| `npm run eval` | offline eval over the 30 demo controls (below) |
+| `npm run screenshots` | loads `dist/` into Chromium and saves `docs/screenshots/` |
+
+Tests that guard privacy and trust: private pages make **zero network requests** even when Nano is missing (`tests/zero-network.test.ts`, `tests/private-gate.test.ts`); Sayable never overwrites a site's name and the site always wins (`tests/content.test.ts`); remembered names respect the prompt version and expire (`tests/cache.test.ts`).
+
+### Eval on the demo pages
+
+`test-site/` holds three demo pages with **30 unnamed controls** and an answer key (`test-site/answers.json`). Scoring: 2 right, 1 acceptable, 0 wrong. A wrong name at medium or high confidence is **confident-wrong**, because it would have been applied.
+
+| | Result |
+|---|---|
+| Step 2 (rules, run for real) | 25/30 named acceptably, **0 confident-wrong** |
+| Steps 3 to 5 | 5 more from `fixtures/model-outputs.json`, which are **hand-written stand-ins, not a recorded model run** |
+| Scan | 0 missed controls, 0 false positives |
+| In Chromium with the built extension | the same 25 controls named by rules; the 5 left need Nano or the cloud |
+
+Real Gemini Nano and cloud numbers need a Chrome profile with the model and a Firebase project. See [docs/build-plan.md](docs/build-plan.md).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Bank page with tags](docs/screenshots/bank-tags.png) | ![Popup on the bank page](docs/screenshots/popup-bank.png) |
+| ![Shop page with tags](docs/screenshots/shop-tags.png) | ![Form with SPA buttons named](docs/screenshots/form-tags.png) |
+
+## Project layout
+
+- `src/content/`: finds unnamed controls (`scan.ts`), builds a privacy-safe context (`context.ts`), applies and removes names (`inject.ts`, `namer.ts`), draws tags (`tags.ts`).
+- `src/rules/`: step 2 rules, the icon dictionary, and the private-page classifier.
+- `src/sw.ts`, `src/sw/state.ts`: service worker, per-tab counts, privacy enforcement, screenshot crops.
+- `src/offscreen/`: Firebase AI Logic, App Check, Remote Config, image crops.
+- `src/popup/`: the toolbar popup.
+- `test-site/`, `fixtures/`, `eval/`: demo pages, recorded outputs, and the offline eval.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
