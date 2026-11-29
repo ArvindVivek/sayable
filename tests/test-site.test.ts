@@ -49,6 +49,20 @@ describe("test site", () => {
     expect(r.rulesConfidentWrong).toBe(0);
   });
 
+  it("the recorded Gemini Nano run is real, on-device, and scores as measured (one confident-wrong)", () => {
+    const nano = JSON.parse(read("fixtures/model-outputs-nano-chrome158.json")) as Fixtures & { runs: Array<{ acceptable: number; confidentWrong: number }> };
+    expect(nano.synthetic).toBe(false);
+    for (const out of Object.values(nano.outputs)) {
+      expect(out.source).toBe("device");
+      expect([3, 4]).toContain(out.step);
+    }
+    const r = runEval(pages, answers, nano);
+    // Must match the first ladder run the fixture replays: 25 rules + 4 Nano, and s2 named "Download Jacket".
+    expect(r.acceptable).toBe(nano.runs[0]!.acceptable);
+    expect(r.confidentWrong).toBe(nano.runs[0]!.confidentWrong);
+    expect(r.rows.filter((x) => x.confidentWrong).map((x) => x.id)).toEqual(["s2"]);
+  });
+
   it("scores right, acceptable, and wrong", () => {
     const a = { expected: "Download statement", acceptable: ["Download"] };
     expect(score(a, "download statement")).toBe(2);

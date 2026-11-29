@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "gate": "npm run test && npm run typecheck && npm run lint && npm run build",
     "eval": "node scripts/eval.mjs",
+    "eval:nano": "node scripts/eval-nano.mjs",
     "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {

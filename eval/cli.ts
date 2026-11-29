@@ -1,12 +1,15 @@
 // Prints the offline eval table. Run with `npm run eval` (scripts/eval.mjs bundles this file).
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadPage, runEval, type Answer, type Fixtures } from "./run";
 
 const root = process.argv[2] ?? process.cwd();
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 const answers = (JSON.parse(read("test-site/answers.json")) as { controls: Answer[] }).controls;
-const fixtures = JSON.parse(read("fixtures/model-outputs.json")) as Fixtures;
+/** Gemini Nano outputs recorded by `npm run eval:nano`; they replace the stand-ins when present. */
+const NANO_FIXTURE = "fixtures/model-outputs-nano-chrome158.json";
+const recorded = existsSync(join(root, NANO_FIXTURE));
+const fixtures = JSON.parse(read(recorded ? NANO_FIXTURE : "fixtures/model-outputs.json")) as Fixtures & { chrome?: string };
 const pages = {
   "bank.html": loadPage(read("test-site/bank.html")),
   "shop.html": loadPage(read("test-site/shop.html")),
@@ -21,7 +24,9 @@ for (const x of r.rows) {
 }
 console.log("");
 console.log(`Rules only (step 2, measured): ${r.rulesAcceptable}/${r.total} acceptable or better, ${r.rulesConfidentWrong} confident-wrong`);
-const allSteps = r.synthetic ? "With hand-written stand-ins for steps 3-5 (NOT a measured model result)" : "All steps (recorded model outputs)";
+const allSteps = r.synthetic
+  ? "With hand-written stand-ins for steps 3-5 (NOT a measured model result)"
+  : `With Gemini Nano for steps 3-4 (recorded in Chrome ${fixtures.chrome ?? "?"}, ${NANO_FIXTURE}; no cloud step)`;
 console.log(`${allSteps}: ${r.acceptable}/${r.total} acceptable or better, ${r.confidentWrong} confident-wrong (would have been injected)`);
 console.log(`Named per step: ${Object.entries(r.byStep).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 console.log(`Scan misses: ${r.missed.length}, false positives: ${r.extraFound.length}`);
