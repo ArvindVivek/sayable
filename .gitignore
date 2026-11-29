@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+src/offscreen/firebase-config.ts
+.DS_Store
+test-results/
+playwright-report/
+eval/results-*.json

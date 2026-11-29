@@ -1,0 +1,35 @@
+{
+  "name": "sayable",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chrome extension that names unlabeled buttons and links for screen-reader and voice-control users, on your device first.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "gate": "npm run test && npm run typecheck && npm run lint && npm run build",
+    "eval": "node scripts/eval.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "dependencies": {
+    "dom-accessibility-api": "^0.7.1",
+    "firebase": "^13.4.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/chrome": "^0.3.9",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
+    "jsdom": "^27.0.1",
+    "lucide-static": "^1.83.0",
+    "playwright": "^1.65.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^3.2.7"
+  }
+}
