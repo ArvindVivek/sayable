@@ -1,0 +1,324 @@
+{
+  "synthetic": false,
+  "note": "Recorded from Gemini Nano in Chrome 158.0.8127.37 on 2026-11-29 by npm run eval:nano (on-device only, no cloud). 'outputs' replays the first ladder run; 'runs' keeps every run, its raw replies, and the names rejectLabel threw away.",
+  "chrome": "158.0.8127.37",
+  "coldStartMs": 13284,
+  "outputs": {
+    "s4": {
+      "label": "Add bag",
+      "confidence": "high",
+      "source": "device",
+      "step": 4,
+      "ms": 15816
+    },
+    "s5": {
+      "label": "Previous photo",
+      "confidence": "high",
+      "source": "device",
+      "step": 4,
+      "ms": 15816
+    },
+    "s6": {
+      "label": "Next photo",
+      "confidence": "high",
+      "source": "device",
+      "step": 4,
+      "ms": 15816
+    }
+  },
+  "runs": [
+    {
+      "name": "ladder: rules, then Nano with text and image (the extension's path)",
+      "repeat": 1,
+      "acceptable": 27,
+      "confidentWrong": 1,
+      "total": 30,
+      "modelAsked": 5,
+      "modelAcceptable": 2,
+      "requestMs": [
+        9792,
+        15816
+      ],
+      "rows": [
+        {
+          "id": "b1",
+          "step": null,
+          "label": "",
+          "confidence": "low",
+          "ms": 9792,
+          "score": 0,
+          "confidentWrong": false
+        },
+        {
+          "id": "b2",
+          "step": 2,
+          "label": "Print",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "b3",
+          "step": 2,
+          "label": "Filter",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "b4",
+          "step": 2,
+          "label": "Search",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "b5",
+          "step": 2,
+          "label": "Settings",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "b6",
+          "step": 2,
+          "label": "Sign out",
+          "confidence": "medium",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "b7",
+          "step": 2,
+          "label": "Statement 2026-10 PDF",
+          "confidence": "medium",
+          "ms": 0,
+          "score": 1,
+          "confidentWrong": false
+        },
+        {
+          "id": "b8",
+          "step": 2,
+          "label": "Email",
+          "confidence": "high",
+          "ms": 0,
+          "score": 1,
+          "confidentWrong": false
+        },
+        {
+          "id": "b9",
+          "step": 2,
+          "label": "More options",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "b10",
+          "step": 2,
+          "label": "More options",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "b11",
+          "step": 2,
+          "label": "More options",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "s1",
+          "step": 2,
+          "label": "Cart",
+          "confidence": "medium",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "s2",
+          "step": null,
+          "label": "",
+          "confidence": "low",
+          "ms": 15816,
+          "score": 0,
+          "confidentWrong": false
+        },
+        {
+          "id": "s3",
+          "step": 2,
+          "label": "Search",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "s4",
+          "step": 4,
+          "label": "Add bag",
+          "confidence": "high",
+          "ms": 15816,
+          "score": 0,
+          "confidentWrong": true
+        },
+        {
+          "id": "s5",
+          "step": 4,
+          "label": "Previous photo",
+          "confidence": "high",
+          "ms": 15816,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "s6",
+          "step": 4,
+          "label": "Next photo",
+          "confidence": "high",
+          "ms": 15816,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "s7",
+          "step": 2,
+          "label": "Account",
+          "confidence": "medium",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "s8",
+          "step": 2,
+          "label": "Share on X",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "s9",
+          "step": 2,
+          "label": "Menu",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "s10",
+          "step": 2,
+          "label": "Close",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "f1",
+          "step": 2,
+          "label": "Email",
+          "confidence": "medium",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "f2",
+          "step": 2,
+          "label": "Phone",
+          "confidence": "medium",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "f3",
+          "step": 2,
+          "label": "Notifications",
+          "confidence": "high",
+          "ms": 0,
+          "score": 1,
+          "confidentWrong": false
+        },
+        {
+          "id": "f4",
+          "step": 2,
+          "label": "Search",
+          "confidence": "medium",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "f5",
+          "step": 2,
+          "label": "Postal code",
+          "confidence": "medium",
+          "ms": 0,
+          "score": 1,
+          "confidentWrong": false
+        },
+        {
+          "id": "f6",
+          "step": 2,
+          "label": "Edit",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "f7",
+          "step": 2,
+          "label": "Copy",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "f8",
+          "step": 2,
+          "label": "Delete",
+          "confidence": "high",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        },
+        {
+          "id": "f9",
+          "step": 2,
+          "label": "Birthday",
+          "confidence": "medium",
+          "ms": 0,
+          "score": 2,
+          "confidentWrong": false
+        }
+      ],
+      "raw": [
+        "{\"labels\":[{\"id\":\"c1\",\"label\":\"Check Account\",\"confidence\":\"high\",\"kind\":\"action\"}]}",
+        "{\"labels\": [{\"id\":\"c1\",\"label\":\"Download statement\",\"confidence\":\"high\",\"kind\":\"action\"}]}",
+        "{\"labels\":[{\"id\":\"c1\",\"label\":\"Download jacket\",\"confidence\":\"high\",\"kind\":\"action\"},{\"id\":\"c2\",\"label\":\"Add jacket\",\"confidence\":\"high\",\"kind\":\"action\"},{\"id\":\"c3\",\"label\":\"Previous photo\",\"confidence\":\"high\",\"kind\":\"action\"},{\"id\":\"c4\",\"label\":\"Next photo\",\"confidence\":\"high\",\"kind\":\"action\"}]}",
+        "{\"labels\":[{\"id\":\"c1\",\"label\":\"Download jacket\",\"confidence\":\"high\",\"kind\":\"action\"},{\"id\":\"c2\",\"label\":\"Add bag\",\"confidence\":\"high\",\"kind\":\"action\"},{\"id\":\"c3\",\"label\":\"Previous photo\",\"confidence\":\"high\",\"kind\":\"action\"},{\"id\":\"c4\",\"label\":\"Next photo\",\"confidence\":\"high\",\"kind\":\"action\"}]}"
+      ],
+      "rejected": [],
+      "errors": []
+    }
+  ]
+}

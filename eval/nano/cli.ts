@@ -18,6 +18,10 @@ const [root, bundlePath] = [process.argv[2]!, process.argv[3]!];
 const repeats = Number(process.env.SAYABLE_NANO_REPEATS ?? 3);
 /** Nano-alone runs ask about every control; at the extension's batch of 8 most requests hit the 20 s timeout. */
 const aloneBatch = Number(process.env.SAYABLE_NANO_ALONE_BATCH ?? 2);
+/** Set to 1 to skip the two Nano-alone runs (they take most of the time on a loaded machine). */
+const ladderOnly = process.env.SAYABLE_NANO_LADDER_ONLY === "1";
+/** Appended to the fixture name, so a re-run can sit next to an earlier recording instead of replacing it. */
+const outSuffix = (process.env.SAYABLE_NANO_OUT_SUFFIX ?? "").replace(/[^a-z0-9-]/gi, "");
 const profile = process.env.SAYABLE_NANO_PROFILE;
 if (!profile || !existsSync(join(profile, "OptGuideOnDeviceModel"))) {
   console.error("Set SAYABLE_NANO_PROFILE to a spare Chrome user-data-dir that holds a copy of OptGuideOnDeviceModel.");
@@ -160,7 +164,7 @@ const plan: Array<[string, boolean, boolean, number, number]> = [
   [`Nano alone on all 30, text and image, ${aloneBatch} per request`, false, true, aloneBatch, 1],
   [`Nano alone on all 30, text only (step 3), ${aloneBatch} per request`, false, false, aloneBatch, 1],
 ];
-for (const [name, ladder, images, batchSize, times] of plan) {
+for (const [name, ladder, images, batchSize, times] of ladderOnly ? plan.slice(0, 1) : plan) {
   for (let k = 1; k <= times; k++) {
     const r = await runOnce(name, ladder, images, batchSize, k);
     runs.push(r);
@@ -185,7 +189,7 @@ for (const x of first.rows) {
   outputs[x.id] = { label: x.label, confidence: x.confidence as RecordedOutput["confidence"], source: "device", step: x.step, ms: x.ms };
 }
 const major = chromeVersion.split(".")[0];
-const out = join(root, "fixtures", `model-outputs-nano-chrome${major}.json`);
+const out = join(root, "fixtures", `model-outputs-nano-chrome${major}${outSuffix ? `-${outSuffix}` : ""}.json`);
 writeFileSync(
   out,
   JSON.stringify(
