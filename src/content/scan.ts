@@ -62,16 +62,30 @@ export function hasAuthorName(el: Element): boolean {
   if (ariaLabel && !ours) return true;
   if ((el.getAttribute("aria-labelledby") ?? "").trim()) return true;
   if ((el.getAttribute("title") ?? "").trim()) return true;
-  if (ours) {
-    // Our own aria-label is set. A site-changed aria-label counts as the site's name; otherwise
-    // compute the name of a detached clone without our label (aria-labelledby and title are checked above).
-    if (ariaLabel !== (el.getAttribute(`${BN_ATTR}-label`) ?? "")) return ariaLabel !== "";
-    const clone = el.cloneNode(true) as Element;
-    clone.removeAttribute("aria-label");
-    return computeAccessibleName(clone).trim() !== "";
-  }
-  return computeAccessibleName(el).trim() !== "";
+  // Our own aria-label is set: a site-changed aria-label counts as the site's name.
+  if (ours && ariaLabel !== (el.getAttribute(`${BN_ATTR}-label`) ?? "")) return ariaLabel !== "";
+  return contentName(el, ours) !== "";
 }
+
+/**
+ * The name from content, ignoring our aria-label and Material icon ligature text. Screen readers read
+ * a Material icon button as "more_vert", which is not a real name, so it still needs one.
+ */
+function contentName(el: Element, dropOurLabel: boolean): string {
+  const icons = el.querySelectorAll(MATERIAL);
+  if (!dropOurLabel && icons.length === 0) return computeAccessibleName(el).trim();
+  // A detached clone loses <label for>, so check a field's labels directly.
+  const labels = (el as HTMLInputElement).labels;
+  const labelText = labels ? Array.from(labels).map((l) => l.textContent ?? "").join(" ").trim() : "";
+  if (labelText) return labelText;
+  // aria-labelledby and title were checked by the caller, so a detached clone gives the same answer.
+  const clone = el.cloneNode(true) as Element;
+  if (dropOurLabel) clone.removeAttribute("aria-label");
+  clone.querySelectorAll(MATERIAL).forEach((n) => n.remove());
+  return computeAccessibleName(clone).trim();
+}
+
+const MATERIAL = ".material-icons, .material-icons-outlined, .material-icons-round, .material-icons-sharp, .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, mat-icon";
 
 /** Rule 1: accessible name empty. Our own names do not count. */
 export function needsName(el: Element): boolean {

@@ -38,6 +38,21 @@ describe("never overwrite author names", () => {
     expect(found.map((e) => e.id)).toEqual(["empty"]);
   });
 
+  it("treats a Material icon button ('more_vert') as unnamed, and keeps our name on it", () => {
+    page(`<button id="m"><span class="material-icons">more_vert</span></button>`);
+    expect(needsName($("#m"))).toBe(true);
+    applyName($("#m"), "More options", "rule");
+    expect(hasAuthorName($("#m"))).toBe(false);
+  });
+
+  it("notices a label the site adds to a field we named", () => {
+    page(`<label for="e">Work email</label><input id="e" type="email"><input id="x" type="email">`);
+    applyName($("#x"), "Email", "rule");
+    expect(hasAuthorName($("#x"))).toBe(false);
+    $("label").setAttribute("for", "x");
+    expect(hasAuthorName($("#x"))).toBe(true);
+  });
+
   it("keeps an author aria-description", () => {
     page(`<button aria-description="Opens a menu"></button>`);
     applyName($("button"), "More options", "rule");
