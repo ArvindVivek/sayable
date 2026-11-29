@@ -42,6 +42,7 @@ const common = {
   sourcemap: true,
   logLevel: "warning",
   plugins: [firebaseConfigPlugin],
+  loader: { ".svg": "text" },
   define: {
     __APPCHECK_DEBUG_TOKEN__: JSON.stringify(env.SAYABLE_APPCHECK_DEBUG_TOKEN ?? ""),
   },

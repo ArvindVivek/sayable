@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sayable</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main id="app" aria-busy="true">
+      <header class="top">
+        <img src="icons/icon-48.png" alt="" width="28" height="28" />
+        <h1>Sayable</h1>
+        <span id="badge" class="badge badge-idle" role="status"></span>
+      </header>
+
+      <div id="loading" class="loading" aria-label="Loading">
+        <span class="spinner" aria-hidden="true"></span>
+      </div>
+
+      <div id="content" hidden>
+        <p id="host" class="host"></p>
+        <p id="private" class="note note-private" hidden></p>
+        <p id="unsupported" class="note" hidden>Sayable can't work on this page. Browser pages and the Web Store are off limits to extensions.</p>
+
+        <section aria-labelledby="counts-h">
+          <h2 id="counts-h">Named on this page</h2>
+          <ul id="counts" class="counts"></ul>
+          <p class="hint">Sayable only names buttons and links that had no name. The site's own names always win.</p>
+        </section>
+
+        <section aria-labelledby="settings-h">
+          <h2 id="settings-h">Settings</h2>
+          <label class="switch"><input type="checkbox" id="s-enabled" /><span>Name controls on this site</span></label>
+          <label class="switch"><input type="checkbox" id="s-keep" /><span>Keep this site on my device</span></label>
+          <label class="switch"><input type="checkbox" id="s-cloud" /><span>Ask Google's cloud for hard ones on public pages</span></label>
+          <label class="switch"><input type="checkbox" id="s-tags" /><span>Show names on screen</span></label>
+          <label class="switch"><input type="checkbox" id="s-suggested" /><span>Say "suggested" right after each name</span></label>
+        </section>
+
+        <section aria-labelledby="device-h">
+          <h2 id="device-h">On-device AI</h2>
+          <p id="device-text" class="device"></p>
+          <button id="device-get" type="button" class="button" hidden></button>
+          <progress id="device-progress" max="1" value="0" hidden></progress>
+        </section>
+
+        <details id="log">
+          <summary>Sent to Google's cloud <span id="log-count"></span></summary>
+          <p class="hint">The exact text of every cloud request and answer. Private pages never appear here.</p>
+          <ol id="log-list" class="log"></ol>
+        </details>
+
+        <p class="hint shortcut">To name a control yourself, move focus to it and press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>.</p>
+      </div>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
