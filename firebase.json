@@ -1,0 +1,10 @@
+{
+  "hosting": {
+    "public": "test-site",
+    "ignore": ["answers.json", "**/.*"],
+    "headers": [{ "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+  },
+  "remoteconfig": {
+    "template": "remoteconfig.template.json"
+  }
+}

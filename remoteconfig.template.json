@@ -1,0 +1,44 @@
+{
+  "parameters": {
+    "cloud_enabled": {
+      "defaultValue": { "value": "true" },
+      "valueType": "BOOLEAN",
+      "description": "Kill switch for step 5 (the cloud). false keeps every page on the device."
+    },
+    "cloud_model": {
+      "defaultValue": { "value": "gemini-3.5-flash-lite" },
+      "valueType": "STRING",
+      "description": "Cloud model for step 5."
+    },
+    "max_ladder_step": {
+      "defaultValue": { "value": "5" },
+      "valueType": "NUMBER",
+      "description": "Highest ladder step: 2 rules only, 3 Nano text, 4 Nano image, 5 cloud."
+    },
+    "batch_size": {
+      "defaultValue": { "value": "8" },
+      "valueType": "NUMBER",
+      "description": "Controls per model request (the content script caps it at 8)."
+    },
+    "min_inject_confidence": {
+      "defaultValue": { "value": "medium" },
+      "valueType": "STRING",
+      "description": "Lowest confidence that is applied: medium or high."
+    },
+    "extra_private_hosts": {
+      "defaultValue": { "value": "[]" },
+      "valueType": "JSON",
+      "description": "Extra hosts that are always private (JSON array of host names)."
+    },
+    "shared_cache_enabled": {
+      "defaultValue": { "value": "true" },
+      "valueType": "BOOLEAN",
+      "description": "Shared name cache for public pages."
+    },
+    "prompt_version": {
+      "defaultValue": { "value": "p1" },
+      "valueType": "STRING",
+      "description": "Bumping it invalidates remembered names."
+    }
+  }
+}
