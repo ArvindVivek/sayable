@@ -6,8 +6,13 @@ import { loadPage, runEval, type Answer, type Fixtures } from "./run";
 const root = process.argv[2] ?? process.cwd();
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 const answers = (JSON.parse(read("test-site/answers.json")) as { controls: Answer[] }).controls;
-/** Gemini Nano outputs recorded by `npm run eval:nano`; they replace the stand-ins when present. */
-const NANO_FIXTURE = "fixtures/model-outputs-nano-chrome158.json";
+/**
+ * Gemini Nano outputs recorded live by `npm run eval:nano` with the shipped cross-check (src/shared/agree.ts);
+ * they replace the stand-ins when present and are the headline Nano result.
+ */
+const NANO_FIXTURE = "fixtures/model-outputs-nano-chrome158-crosscheck.json";
+/** The earlier recording, made before the cross-check existed. Printed only as the "before" line. */
+const NANO_BEFORE_FIXTURE = "fixtures/model-outputs-nano-chrome158.json";
 const recorded = existsSync(join(root, NANO_FIXTURE));
 const fixtures = JSON.parse(read(recorded ? NANO_FIXTURE : "fixtures/model-outputs.json")) as Fixtures & { chrome?: string };
 const pages = {
@@ -26,8 +31,15 @@ console.log("");
 console.log(`Rules only (step 2, measured): ${r.rulesAcceptable}/${r.total} acceptable or better, ${r.rulesConfidentWrong} confident-wrong`);
 const allSteps = r.synthetic
   ? "With hand-written stand-ins for steps 3-5 (NOT a measured model result)"
-  : `With Gemini Nano for steps 3-4 (recorded in Chrome ${fixtures.chrome ?? "?"}, ${NANO_FIXTURE}; no cloud step)`;
+  : `With Gemini Nano for steps 3-4 and the cross-check (recorded live in Chrome ${fixtures.chrome ?? "?"}, ${NANO_FIXTURE}; no cloud step)`;
 console.log(`${allSteps}: ${r.acceptable}/${r.total} acceptable or better, ${r.confidentWrong} confident-wrong (would have been injected)`);
+if (recorded && existsSync(join(root, NANO_BEFORE_FIXTURE))) {
+  const before = runEval(pages, answers, JSON.parse(read(NANO_BEFORE_FIXTURE)) as Fixtures);
+  console.log(
+    `Before the cross-check (an earlier live Nano run, ${NANO_BEFORE_FIXTURE}): ` +
+      `${before.acceptable}/${before.total} acceptable or better, ${before.confidentWrong} confident-wrong`,
+  );
+}
 console.log(`Named per step: ${Object.entries(r.byStep).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 console.log(`Scan misses: ${r.missed.length}, false positives: ${r.extraFound.length}`);
 if (r.medianModelMs !== null) console.log(`Median model time: ${r.medianModelMs} ms`);

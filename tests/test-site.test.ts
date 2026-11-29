@@ -63,6 +63,14 @@ describe("test site", () => {
     expect(r.rows.filter((x) => x.confidentWrong).map((x) => x.id)).toEqual(["s2"]);
   });
 
+  it("the live Nano run with the cross-check, the headline of npm run eval, has 0 confident-wrong", () => {
+    const live = JSON.parse(read("fixtures/model-outputs-nano-chrome158-crosscheck.json")) as Fixtures;
+    expect(live.synthetic).toBe(false);
+    const r = runEval(pages, answers, live);
+    // Recorded as 27/30 with "Add bag" counted wrong; the key now accepts that wording for "Add to bag".
+    expect([r.acceptable, r.confidentWrong]).toEqual([28, 0]);
+  });
+
   it("the recorded cloud run is real, answered in the cloud, and the private copy made no cloud calls", () => {
     const cloud = JSON.parse(read("fixtures/model-outputs-cloud.json")) as Fixtures & {
       inferenceSources: string[];

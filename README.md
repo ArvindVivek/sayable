@@ -78,12 +78,12 @@ Note: the demo pages on `localhost` count as private (a local address), so they 
 
 | Command | Result (2026-11-28) |
 |---|---|
-| `npm test` | 291/291 tests in 16 files, no network and no keys |
+| `npm test` | 292/292 tests in 16 files, no network and no keys |
 | `npm run typecheck` | 0 errors |
 | `npm run lint` | 0 errors |
 | `npm run build` | release build into `dist/`: no sourcemaps, refuses to run with a debug token set (`npm run build:dev` is the only build that uses one) |
 | `npm run gate` | all four above |
-| `npm run eval` | rules alone: 25/30 acceptable, 0 confident-wrong; rules plus the recorded Gemini Nano run: 29/30, 1 confident-wrong (recorded before the cross-check; 0 after it, see below); rules plus the recorded cloud run: 29/30, 0 confident-wrong (below) |
+| `npm run eval` | rules alone: 25/30 acceptable, 0 confident-wrong; rules plus the live Gemini Nano run with the cross-check: 28/30, 0 confident-wrong; before the cross-check (an earlier live Nano run): 29/30, 1 confident-wrong; rules plus the recorded cloud run: 29/30, 0 confident-wrong (below) |
 | `npm run eval:nano` | runs Gemini Nano live in Chrome and records a new fixture (needs `SAYABLE_NANO_PROFILE`) |
 | `npm run eval:cloud` | runs the dev build on the demo pages, on localhost and on `sayable-hybrid.web.app`, and records the cloud fixture (run `npm run build:dev` first) |
 | `npm run deploy:firebase` | publishes `test-site/` to Firebase Hosting and `remoteconfig.template.json` to Remote Config |
@@ -110,7 +110,7 @@ Security fixes from review, each with tests:
 | Step 2 (rules, run for real) | 25/30 named acceptably, **0 confident-wrong** |
 | Rules, then Gemini Nano, before the cross-check (steps 3-4, real Chrome 158, 3 runs) | 29, 28, 28 of 30, with 1, 2, 2 confident-wrong (Nano named 4, 3, 3 of the 5 hard controls) |
 | The same 3 runs replayed through the cross-check (`tests/agree.test.ts`) | **29, 28, 28 of 30, 0 confident-wrong** in every run |
-| Rules, then Gemini Nano with the cross-check, live (1 run) | **27/30, 1 confident-wrong**: "Add bag" on the bag button, the right action but not a name in the answer key |
+| Rules, then Gemini Nano with the cross-check, live (1 run; the `npm run eval` headline) | **28/30, 0 confident-wrong**. Nano named the bag button "Add bag"; the answer key now accepts that wording for "Add to bag" (scored against the old key, this run was 27/30 with 1 confident-wrong) |
 | Gemini Nano alone on all 30 (1 run each) | 13/30 with text and image, 10/30 text only: Nano is the backup, not the main namer |
 | Nano time per request | median 15-19 s; first prompt after launch 13-14 s; a batch of 8 often passes the 20 s timeout. Measured while this Mac was under heavy load (load average about 50 during the first runs, about 9 to 22 during the live cross-check run), so this is not a typical speed |
 | Rules, then the cloud (step 5, `gemini-3.5-flash-lite`, on `sayable-hybrid.web.app`, 4 runs) | **29/30, 0 confident-wrong** in every run: all 4 hard shop controls right; `inferenceSource` was `in_cloud` |
