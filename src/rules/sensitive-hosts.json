@@ -1,0 +1,13 @@
+[
+  "*bank*", "*.bank", "*banking*", "*creditunion*", "*credit-union*", "*.cu.*", "*fcu.*", "*federalcu*",
+  "paypal.com", "*.paypal.com", "venmo.com", "*.venmo.com", "stripe.com", "*.stripe.com", "squareup.com", "wise.com",
+  "chase.com", "*.chase.com", "wellsfargo.com", "*.wellsfargo.com", "bankofamerica.com", "*.bankofamerica.com",
+  "citi.com", "*.citi.com", "capitalone.com", "*.capitalone.com", "usbank.com", "americanexpress.com", "discover.com",
+  "schwab.com", "*.schwab.com", "fidelity.com", "*.fidelity.com", "vanguard.com", "*.vanguard.com", "etrade.com",
+  "robinhood.com", "coinbase.com", "*.coinbase.com", "*broker*", "*invest*",
+  "mychart.*", "*.mychart.*", "*mychart*", "*patient*", "*health*portal*", "*portal*health*", "*.kp.org", "kp.org",
+  "*.gov", "irs.gov", "*.irs.gov", "ssa.gov", "*.ssa.gov", "turbotax.intuit.com", "*.hrblock.com",
+  "mail.google.com", "docs.google.com", "drive.google.com", "accounts.google.com", "outlook.*", "*.outlook.com",
+  "mail.yahoo.com", "mail.proton.me", "*.icloud.com", "icloud.com", "*.office.com", "*.sharepoint.com", "*.okta.com",
+  "*login*", "*signin*", "*auth*"
+]
