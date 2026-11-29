@@ -59,6 +59,29 @@ describe("rules 2 and 3: the address", () => {
     expect(urlPrivacy(url)).toEqual({ isPrivate: true, reason });
   });
 
+  it.each([
+    "http://[::1]/",
+    "http://[::]/",
+    "http://[::ffff:127.0.0.1]/",
+    "http://[::ffff:7f00:1]/",
+    "http://[::ffff:c0a8:0104]/",
+    "http://[fe80::1]/",
+    "http://[febf::1]/",
+    "http://[fc00::1]/",
+    "http://[fd12:3456::1]/",
+    "http://[fec0::1]/",
+    "http://[2001:db8::1]/",
+    "http://100.64.0.1/",
+    "http://100.127.255.254/",
+    "http://8.8.8.8/",
+    "http://0x7f.1/",
+    "http://2130706433/",
+    "http://127.1/",
+    "http://127.0.0.1./",
+  ])("IP-literal host %s is private", (url) => {
+    expect(urlPrivacy(url)).toEqual({ isPrivate: true, reason: REASONS.local });
+  });
+
   it("hostIsSensitive ignores trailing dots and case", () => {
     expect(hostIsSensitive("WWW.CHASE.COM.")).toBe(true);
     expect(hostIsSensitive("tax.example.com.", ["tax.*"])).toBe(true);
