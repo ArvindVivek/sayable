@@ -156,6 +156,8 @@ export interface PageVerdict {
 /** Messages. The `type` field is the router key. */
 export type Message =
   | { type: "page-report"; domPrivate: boolean; domReason: string }
+  /** A private signal (for example a password field) appeared after load. The frame stays private until it navigates. */
+  | { type: "privacy-signal"; reason: string }
   | { type: "label-request"; request: LabelRequest }
   | { type: "labels-applied"; counts: Record<LabelSource, number>; unnamed: number }
   /** `screenshot` is a captureVisibleTab data URL; the offscreen document crops each control's `rect` from it. */

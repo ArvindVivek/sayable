@@ -16,6 +16,41 @@ describe("rule 1: page contents", () => {
       expect(dom(`<input autocomplete="${token}">`).isPrivate).toBe(true);
     },
   );
+  it.each(["cc-name", "cc-given-name", "cc-exp-month", "cc-exp-year", "cc-type", "cc-additional-name", "shipping cc-csc"])(
+    "any cc- token (%s) makes the page private",
+    (token) => {
+      expect(dom(`<input autocomplete="${token}">`)).toEqual({ isPrivate: true, reason: REASONS.payment });
+    },
+  );
+  it("type=PASSWORD in any case is caught", () => {
+    expect(dom('<input type=" PASSWORD ">')).toEqual({ isPrivate: true, reason: REASONS.password });
+  });
+  it("a password field inside nested open shadow roots is caught", () => {
+    document.body.innerHTML = "<login-card></login-card>";
+    const outer = document.querySelector("login-card")!.attachShadow({ mode: "open" });
+    outer.innerHTML = "<div><pw-box></pw-box></div>";
+    const inner = outer.querySelector("pw-box")!.attachShadow({ mode: "open" });
+    inner.innerHTML = '<input type="password">';
+    expect(domPrivacy(document)).toEqual({ isPrivate: true, reason: REASONS.password });
+  });
+  it("a card field inside a same-origin iframe is caught", () => {
+    document.body.innerHTML = "<iframe></iframe>";
+    const frameDoc = document.querySelector("iframe")!.contentDocument!;
+    frameDoc.body.innerHTML = '<input autocomplete="cc-number">';
+    expect(domPrivacy(document)).toEqual({ isPrivate: true, reason: REASONS.payment });
+  });
+  it("a shadow root inside a same-origin iframe is walked too", () => {
+    document.body.innerHTML = "<iframe></iframe>";
+    const frameDoc = document.querySelector("iframe")!.contentDocument!;
+    frameDoc.body.innerHTML = "<x-pay></x-pay>";
+    frameDoc.querySelector("x-pay")!.attachShadow({ mode: "open" }).innerHTML = '<input autocomplete="one-time-code">';
+    expect(domPrivacy(document).isPrivate).toBe(true);
+  });
+  it("an added subtree can be checked on its own, root element included", () => {
+    const el = document.createElement("input");
+    el.type = "password";
+    expect(domPrivacy(el as unknown as ParentNode).isPrivate).toBe(true);
+  });
   it("ordinary fields stay public", () => {
     expect(dom('<input type="email" autocomplete="email"><input type="search">')).toEqual(PUBLIC);
   });

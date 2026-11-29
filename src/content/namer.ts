@@ -13,6 +13,7 @@ import type {
 } from "../shared/contracts";
 import { meetsFloor } from "../shared/labels";
 import { nameByRules } from "../rules/ladder-rules";
+import { domPrivacy, elementPrivacy, type PrivacyVerdict } from "../rules/privacy";
 import { buildContext, signatureParts } from "./context";
 import { applyName, BN_ATTR, isOurs, removeAll, removeName } from "./inject";
 import { findUnnamed, hasAuthorName, isTarget, type ScanOptions } from "./scan";
@@ -27,6 +28,11 @@ export interface NamerDeps {
   scan: ScanOptions;
   requestLabels: (req: LabelRequest) => Promise<LabelResponse>;
   report: (counts: Record<LabelSource, number>, unnamed: number) => void;
+  /**
+   * Called once, the first time a private signal shows up after load. No label request is sent
+   * until it settles, so the service worker always hears about it first.
+   */
+  notifyPrivate: (reason: string) => Promise<void>;
 }
 
 /** Wait this long after the last DOM change before naming, so a burst of re-renders is handled once. */
@@ -45,11 +51,35 @@ export class Namer {
   private observer: MutationObserver | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running: Promise<void> = Promise.resolve();
+  /** Starts as the service worker's verdict; only ever gets stricter. */
+  private verdict: PageVerdict;
+  /** Settles once the service worker has heard about a late private signal. */
+  private privacyNotice: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly doc: Document,
     private readonly deps: NamerDeps,
-  ) {}
+  ) {
+    this.verdict = deps.verdict;
+  }
+
+  get isPrivate(): boolean {
+    return this.verdict.isPrivate;
+  }
+
+  /** Turns this frame private for good. Later label requests wait for the service worker to hear it. */
+  private goPrivate(v: PrivacyVerdict | null): void {
+    if (!v?.isPrivate || this.verdict.isPrivate) return;
+    this.verdict = { ...this.verdict, isPrivate: true, reason: v.reason, cloudAllowed: false };
+    this.privacyNotice = this.deps.notifyPrivate(v.reason).catch((err: unknown) => {
+      console.warn("[Sayable] could not report a private signal", err);
+    });
+  }
+
+  /** Re-checks the whole frame, shadow roots and same-origin frames included, while it is still public. */
+  private recheckPrivacy(root: ParentNode = this.doc): void {
+    if (!this.verdict.isPrivate) this.goPrivate(domPrivacy(root));
+  }
 
   /** Names everything currently on the page, then watches for changes. */
   async start(): Promise<void> {
@@ -94,7 +124,7 @@ export class Namer {
     if (els.length === 0) return;
     const sigs = await Promise.all(els.map((el) => this.signatureFor(el)));
     const cached = await this.deps.cache.getMany(sigs);
-    const floor = this.deps.verdict.minConfidence;
+    const floor = this.verdict.minConfidence;
     const forModel: Array<{ el: Element; sig: string }> = [];
 
     els.forEach((el, i) => {
@@ -114,13 +144,16 @@ export class Namer {
       forModel.push({ el, sig });
     });
 
-    const size = Math.max(1, Math.min(8, this.deps.verdict.batchSize));
+    const size = Math.max(1, Math.min(8, this.verdict.batchSize));
     for (let i = 0; i < forModel.length; i += size) {
       await this.askModel(forModel.slice(i, i + size));
     }
   }
 
   private async askModel(items: Array<{ el: Element; sig: string }>): Promise<void> {
+    // The observer cannot see inside shadow roots, so check the whole frame again before anything leaves it.
+    this.recheckPrivacy();
+    await this.privacyNotice;
     const view = this.doc.defaultView;
     const controls: ControlContext[] = items.map(({ el }, i) => {
       const ctx = buildContext(el, `c${i + 1}`);
@@ -135,8 +168,8 @@ export class Namer {
     const request: LabelRequest = {
       host: this.deps.host,
       pageTitle: this.doc.title,
-      isPrivate: this.deps.verdict.isPrivate,
-      cloudAllowed: this.deps.verdict.cloudAllowed,
+      isPrivate: this.verdict.isPrivate,
+      cloudAllowed: this.verdict.cloudAllowed,
       dpr: view?.devicePixelRatio ?? 1,
       controls,
     };
@@ -149,7 +182,7 @@ export class Namer {
     }
     items.forEach(({ el, sig }, i) => {
       const result = response.labels.find((l) => l.id === `c${i + 1}`);
-      if (result && meetsFloor(result, this.deps.verdict.minConfidence) && !hasAuthorName(el)) {
+      if (result && meetsFloor(result, this.verdict.minConfidence) && !hasAuthorName(el)) {
         this.apply(el, result.label, result.source);
         void this.deps.cache.put(sig, { label: result.label, confidence: result.confidence, source: result.source });
       } else {
@@ -186,12 +219,24 @@ export class Namer {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["aria-label", "aria-labelledby", "title", "class", "hidden"],
+      // "type" and "autocomplete" so a field turned into a password or card field is seen.
+      attributeFilter: ["aria-label", "aria-labelledby", "title", "class", "hidden", "type", "autocomplete"],
     });
   }
 
   /** Exposed for tests: handles mutation records exactly as the observer would. */
   onMutations(records: MutationRecord[]): void {
+    // Privacy first, before any naming work is queued: a late password or card field turns the frame private.
+    for (const r of records) {
+      if (this.verdict.isPrivate) break;
+      if (r.type === "childList") {
+        r.addedNodes.forEach((n) => {
+          if (n.nodeType === 1) this.recheckPrivacy(n as Element);
+        });
+      } else if (r.target.nodeType === 1) {
+        this.goPrivate(elementPrivacy(r.target as Element));
+      }
+    }
     for (const r of records) {
       const target = r.target as Element;
       // Rule 3: if the site names a control we named, remove ours. The site wins.

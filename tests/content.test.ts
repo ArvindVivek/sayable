@@ -3,6 +3,7 @@ import { applyName, removeAll, removeName } from "../src/content/inject";
 import { findUnnamed, hasAuthorName, needsName } from "../src/content/scan";
 import { buildContext, nearbyTexts, tagWithAttrs, toolbarPosition } from "../src/content/context";
 import { Namer, type NamerDeps } from "../src/content/namer";
+import { REASONS } from "../src/rules/privacy";
 import { LabelCache, memoryStore } from "../src/shared/cache";
 import type { LabelRequest, LabelResponse } from "../src/shared/contracts";
 
@@ -174,6 +175,7 @@ describe("Namer", () => {
         } satisfies LabelResponse;
       },
       report: () => {},
+      notifyPrivate: async () => {},
       calls,
       ...over,
     };
@@ -290,5 +292,73 @@ describe("Namer", () => {
     expect(b.getAttribute("aria-label")).toBe("Delete");
     n.stop();
     expect(b.hasAttribute("aria-label")).toBe(false);
+  });
+
+  describe("a private signal after load", () => {
+    const icon = () => {
+      const b = document.createElement("button");
+      b.innerHTML = `<svg class="mystery"></svg>`;
+      return b;
+    };
+
+    it("a password field injected later turns every later request private, after the service worker hears it", async () => {
+      page(`<div id="app"></div>`);
+      const order: string[] = [];
+      const d = deps({
+        notifyPrivate: async (reason) => {
+          order.push(`notify:${reason}`);
+        },
+      });
+      const base = d.requestLabels;
+      d.requestLabels = (req) => {
+        order.push(`request:${req.isPrivate}:${req.cloudAllowed}`);
+        return base(req);
+      };
+      const n = new Namer(document, d);
+      await n.start();
+      const form = document.createElement("form");
+      form.innerHTML = `<input type="password">`;
+      $("#app").append(form);
+      n.onMutations([{ type: "childList", target: $("#app"), addedNodes: [form] as unknown as NodeList } as unknown as MutationRecord]);
+      expect(n.isPrivate).toBe(true);
+      $("#app").append(icon());
+      await n.pass(document);
+      expect(order).toEqual([`notify:${REASONS.password}`, "request:true:false"]);
+    });
+
+    it("a field changed to type=password is caught from the attribute change", () => {
+      page(`<input id="pw" type="text">`);
+      const n = new Namer(document, deps());
+      $("#pw").setAttribute("type", "password");
+      n.onMutations([{ type: "attributes", target: $("#pw"), attributeName: "type", addedNodes: [] } as unknown as MutationRecord]);
+      expect(n.isPrivate).toBe(true);
+    });
+
+    it("a card field filled into an open shadow root later is caught before the next request", async () => {
+      page(`<div id="app"><x-pay></x-pay></div>`);
+      const shadow = $("x-pay").attachShadow({ mode: "open" });
+      const d = deps();
+      const n = new Namer(document, d);
+      await n.start();
+      // The observer cannot see this change: it happens inside a shadow root.
+      shadow.innerHTML = `<input autocomplete="cc-exp-month">`;
+      $("#app").append(icon());
+      await n.pass(document);
+      expect(d.calls.length).toBeGreaterThan(0);
+      expect(d.calls.every((c) => c.isPrivate && !c.cloudAllowed)).toBe(true);
+    });
+
+    it("notifies the service worker only once", () => {
+      page(`<div id="app"></div>`);
+      let count = 0;
+      const n = new Namer(document, deps({ notifyPrivate: async () => void count++ }));
+      for (let i = 0; i < 3; i++) {
+        const f = document.createElement("input");
+        f.type = "password";
+        $("#app").append(f);
+        n.onMutations([{ type: "childList", target: $("#app"), addedNodes: [f] as unknown as NodeList } as unknown as MutationRecord]);
+      }
+      expect(count).toBe(1);
+    });
   });
 });

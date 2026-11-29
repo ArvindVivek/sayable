@@ -70,6 +70,7 @@ async function start(): Promise<void> {
     scan: { checkLayout: true },
     requestLabels: (request) => send<LabelResponse>({ type: "label-request", request }),
     report: (counts, unnamed) => void send({ type: "labels-applied", counts, unnamed }).catch(() => {}),
+    notifyPrivate: (reason) => send<void>({ type: "privacy-signal", reason }),
   });
   await namer.start();
   syncTags();

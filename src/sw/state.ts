@@ -1,8 +1,10 @@
 // Pure service-worker logic, kept apart from the chrome.* wiring so it can be unit tested.
 
-import { classifyPage, stricter, type PrivacyVerdict } from "../rules/privacy";
+import { classifyPage, PUBLIC, stricter, type PrivacyVerdict } from "../rules/privacy";
 import {
   CLOUD_LOG_MAX,
+  DEFAULT_GLOBAL_SETTINGS,
+  RC_DEFAULTS,
   type CloudLogEntry,
   type GlobalSettings,
   type LabelRequest,
@@ -59,17 +61,49 @@ export function pageVerdict(privacy: PrivacyVerdict, settings: GlobalSettings, r
   };
 }
 
+/** A page's identity for privacy records: the URL without its fragment. */
+export function pageKey(url: string | undefined): string {
+  return (url ?? "").split("#")[0]!;
+}
+
+/** What the service worker remembers about one frame, for the page it was showing. */
+export interface FrameRecord {
+  url: string;
+  /** Sticky: once a frame's page showed a private signal, it stays private until the frame navigates. */
+  dom: PrivacyVerdict;
+  verdict: PageVerdict;
+}
+
+/** The record only counts if it is for the page the frame shows now. */
+export function currentRecord(rec: FrameRecord | undefined, frameUrl: string | undefined): FrameRecord | undefined {
+  return rec && rec.url === pageKey(frameUrl) ? rec : undefined;
+}
+
+/** A late private signal from the frame: it can only make the record stricter. */
+export function markPrivate(rec: FrameRecord | undefined, frameUrl: string, reason: string): FrameRecord {
+  const signal: PrivacyVerdict = { isPrivate: true, reason };
+  const cur = currentRecord(rec, frameUrl);
+  const base = cur?.verdict ?? pageVerdict(signal, DEFAULT_GLOBAL_SETTINGS, RC_DEFAULTS);
+  return {
+    url: pageKey(frameUrl),
+    dom: stricter(cur?.dom ?? PUBLIC, signal),
+    verdict: { ...base, isPrivate: true, reason: base.isPrivate ? base.reason : reason, cloudAllowed: false },
+  };
+}
+
 /**
- * The service worker never trusts the content script's privacy flags: a request is private if either
- * side says so, and the cloud is allowed only if both sides allow it.
+ * The service worker never trusts the privacy flags on a request: its own record of the frame decides,
+ * and a frame it has no current record for is private. A request's flags can only make it stricter.
  */
 export function enforceRequest(req: LabelRequest, known: PageVerdict | undefined): LabelRequest {
-  const isPrivate = req.isPrivate || (known ? known.isPrivate : true);
-  const cloudAllowed = !isPrivate && req.cloudAllowed && (known ? known.cloudAllowed : false);
+  const isPrivate = (known ? known.isPrivate : true) || req.isPrivate === true;
+  const cloudAllowed = !isPrivate && (known ? known.cloudAllowed : false) && req.cloudAllowed === true;
   return { ...req, isPrivate, cloudAllowed };
 }
 
 export interface TabRecord {
+  /** pageKey() of the top-level page. A new page starts a new record. */
+  url: string;
   host: string;
   privacy: PrivacyVerdict;
   /** Counts per frame id, summed for the popup. */
@@ -77,8 +111,9 @@ export interface TabRecord {
   lastModelSource: "device" | "cloud" | "none";
 }
 
-export const newTab = (host: string): TabRecord => ({
-  host,
+export const newTab = (url: string): TabRecord => ({
+  url: pageKey(url),
+  host: hostOf(url),
   privacy: { isPrivate: false, reason: "" },
   frames: {},
   lastModelSource: "none",

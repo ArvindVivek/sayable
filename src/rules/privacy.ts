@@ -22,17 +22,54 @@ export const REASONS = {
   unknown: "Sayable could not check this page, so it stays on your device.",
 } as const;
 
-const SENSITIVE_AUTOCOMPLETE = ["cc-number", "cc-csc", "cc-exp", "one-time-code", "current-password", "new-password"];
+/** Rule 1 for one element: a password field, or an autocomplete token for passwords, cards, or one-time codes. */
+export function elementPrivacy(el: Element): PrivacyVerdict | null {
+  if (el.localName === "input" && (el.getAttribute("type") ?? "").trim().toLowerCase() === "password") {
+    return { isPrivate: true, reason: REASONS.password };
+  }
+  const autocomplete = el.getAttribute("autocomplete");
+  if (!autocomplete) return null;
+  const tokens = autocomplete.toLowerCase().split(/\s+/);
+  if (tokens.some((t) => t === "current-password" || t === "new-password")) return { isPrivate: true, reason: REASONS.password };
+  // Every card token (cc-name, cc-number, cc-exp-month, cc-type, ...) starts with "cc-".
+  if (tokens.some((t) => t.startsWith("cc-") || t === "one-time-code")) return { isPrivate: true, reason: REASONS.payment };
+  return null;
+}
 
-/** Rule 1: password fields and payment or one-time-code fields. */
+/** ShadowRoot.nodeType and Element.nodeType, spelled out so this runs without DOM globals. */
+const ELEMENT_NODE = 1;
+const SHOW_ELEMENT = 1;
+
+/**
+ * Rule 1: walks `root`, every open shadow root inside it, and every same-origin frame inside it.
+ * Cross-origin frames cannot be read from here; their own content script reports them.
+ */
 export function domPrivacy(root: ParentNode): PrivacyVerdict {
-  if (root.querySelector("input[type=password i]")) return { isPrivate: true, reason: REASONS.password };
-  const fields = root.querySelectorAll("[autocomplete]");
-  for (const f of Array.from(fields)) {
-    const tokens = (f.getAttribute("autocomplete") ?? "").toLowerCase().split(/\s+/);
-    if (tokens.some((t) => SENSITIVE_AUTOCOMPLETE.includes(t))) {
-      const reason = tokens.some((t) => t.endsWith("password")) ? REASONS.password : REASONS.payment;
-      return { isPrivate: true, reason };
+  const roots: Node[] = [root as unknown as Node];
+  const visit = (el: Element): PrivacyVerdict | null => {
+    const v = elementPrivacy(el);
+    if (v) return v;
+    if (el.shadowRoot) roots.push(el.shadowRoot);
+    if (el.localName === "iframe" || el.localName === "frame") {
+      try {
+        const doc = (el as HTMLIFrameElement).contentDocument;
+        if (doc) roots.push(doc);
+      } catch {
+        // Cross-origin: covered by that frame's own report.
+      }
+    }
+    return null;
+  };
+  for (let r = roots.pop(); r; r = roots.pop()) {
+    if (r.nodeType === ELEMENT_NODE) {
+      const v = visit(r as Element);
+      if (v) return v;
+    }
+    const doc = r.ownerDocument ?? (r as Document);
+    const walker = doc.createTreeWalker(r, SHOW_ELEMENT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const v = visit(n as Element);
+      if (v) return v;
     }
   }
   return PUBLIC;

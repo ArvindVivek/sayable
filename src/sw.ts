@@ -15,21 +15,25 @@ import {
   type GlobalSettings,
   type LabelResponse,
   type Message,
-  type PageVerdict,
   type RemoteConfigValues,
   type SiteSettings,
 } from "./shared/contracts";
+import { PUBLIC, REASONS, stricter, type PrivacyVerdict } from "./rules/privacy";
 import {
   appendCloudLog,
+  currentRecord,
   enforceRequest,
   frameVerdict,
   hostOf,
+  markPrivate,
   newTab,
+  pageKey,
   pageVerdict,
   recordCounts,
   recordFrame,
   recordResponse,
   tabState,
+  type FrameRecord,
   type TabRecord,
 } from "./sw/state";
 
@@ -48,25 +52,35 @@ const rcValues = () => getLocal<RemoteConfigValues>(RC_KEY, RC_DEFAULTS);
 const tabKey = (tabId: number) => `tab:${tabId}`;
 const frameKey = (tabId: number, frameId: number) => `frame:${tabId}:${frameId}`;
 
-async function loadTab(tabId: number, host: string): Promise<TabRecord> {
+/** The tab's record for the page it shows now; a new page starts fresh. */
+async function loadTab(tabId: number, url: string | undefined): Promise<TabRecord> {
   const got = await chrome.storage.session.get(tabKey(tabId));
   const tab = got[tabKey(tabId)] as TabRecord | undefined;
-  return tab && tab.host === host ? tab : newTab(host);
+  return tab && tab.url === pageKey(url) ? tab : newTab(url ?? "");
 }
 
 const saveTab = (tabId: number, tab: TabRecord) => chrome.storage.session.set({ [tabKey(tabId)]: tab });
 
 // Serialize updates per tab so concurrent frame messages do not overwrite each other.
 const tabLocks = new Map<number, Promise<unknown>>();
-function updateTab(tabId: number, host: string, fn: (t: TabRecord) => TabRecord): Promise<TabRecord> {
-  const prev = tabLocks.get(tabId) ?? Promise.resolve();
-  const next = prev.then(async () => {
-    const tab = fn(await loadTab(tabId, host));
+function updateTab(tabId: number, url: string | undefined, fn: (t: TabRecord) => TabRecord): Promise<TabRecord> {
+  return withTabLock(tabId, async () => {
+    const tab = fn(await loadTab(tabId, url));
     await saveTab(tabId, tab);
     return tab;
   });
+}
+
+function withTabLock<T>(tabId: number, fn: () => Promise<T>): Promise<T> {
+  const prev = tabLocks.get(tabId) ?? Promise.resolve();
+  const next = prev.then(fn);
   tabLocks.set(tabId, next.catch(() => {}));
   return next;
+}
+
+async function loadFrame(tabId: number, frameId: number, frameUrl: string | undefined): Promise<FrameRecord | undefined> {
+  const got = await chrome.storage.session.get(frameKey(tabId, frameId));
+  return currentRecord(got[frameKey(tabId, frameId)] as FrameRecord | undefined, frameUrl);
 }
 
 async function clearTab(tabId: number): Promise<void> {
@@ -111,19 +125,46 @@ async function onPageReport(msg: Extract<Message, { type: "page-report" }>, send
     siteSettings(hostOf(frameUrl)),
     siteSettings(hostOf(topUrl)),
   ]);
-  const privacy = frameVerdict(
-    { frameUrl, topUrl, isTop: frameId === 0, domPrivate: msg.domPrivate, domReason: msg.domReason, incognito: !!tab?.incognito },
-    site,
-    topSite,
-    rc,
-  );
-  const verdict = pageVerdict(privacy, settings, rc);
+  const reported: PrivacyVerdict = { isPrivate: msg.domPrivate === true, reason: String(msg.domReason ?? "") };
+  const build = (dom: PrivacyVerdict) => {
+    const privacy = frameVerdict(
+      { frameUrl, topUrl, isTop: frameId === 0, domPrivate: dom.isPrivate, domReason: dom.reason, incognito: !!tab?.incognito },
+      site,
+      topSite,
+      rc,
+    );
+    return { privacy, verdict: pageVerdict(privacy, settings, rc) };
+  };
+  let { privacy, verdict } = build(reported);
   if (tab?.id !== undefined) {
-    await chrome.storage.session.set({ [frameKey(tab.id, frameId)]: verdict });
-    await updateTab(tab.id, hostOf(topUrl), (t) => recordFrame(t, privacy));
+    const tabId = tab.id;
+    // A page that showed a private signal stays private until it navigates, even if it reports in again.
+    await withTabLock(tabId, async () => {
+      const prev = await loadFrame(tabId, frameId, frameUrl);
+      const dom = stricter(prev?.dom ?? PUBLIC, reported);
+      ({ privacy, verdict } = build(dom));
+      await chrome.storage.session.set({ [frameKey(tabId, frameId)]: { url: pageKey(frameUrl), dom, verdict } satisfies FrameRecord });
+    });
+    await updateTab(tabId, topUrl, (t) => recordFrame(t, privacy));
   }
   // An iframe inherits the top page's on/off switch too.
   return { verdict, settings, site: { ...site, enabled: site.enabled && topSite.enabled } };
+}
+
+/** A private signal that appeared after load. It can only make the frame stricter, so it is always accepted. */
+async function onPrivacySignal(msg: Extract<Message, { type: "privacy-signal" }>, sender: chrome.runtime.MessageSender) {
+  const tab = sender.tab;
+  if (tab?.id === undefined) return;
+  const tabId = tab.id;
+  const frameId = sender.frameId ?? 0;
+  const frameUrl = sender.url ?? "";
+  const reason = typeof msg.reason === "string" && msg.reason ? msg.reason.slice(0, 200) : REASONS.unknown;
+  await withTabLock(tabId, async () => {
+    const got = await chrome.storage.session.get(frameKey(tabId, frameId));
+    const rec = markPrivate(got[frameKey(tabId, frameId)] as FrameRecord | undefined, frameUrl, reason);
+    await chrome.storage.session.set({ [frameKey(tabId, frameId)]: rec });
+  });
+  await updateTab(tabId, tab.url, (t) => recordFrame(t, { isPrivate: true, reason }));
 }
 
 async function capture(windowId: number): Promise<string | undefined> {
@@ -139,12 +180,16 @@ async function capture(windowId: number): Promise<string | undefined> {
 async function onLabelRequest(msg: Extract<Message, { type: "label-request" }>, sender: chrome.runtime.MessageSender) {
   const tab = sender.tab;
   if (tab?.id === undefined) return { labels: [] };
+  const tabId = tab.id;
   const frameId = sender.frameId ?? 0;
-  const stored = await chrome.storage.session.get(frameKey(tab.id, frameId));
-  const request = enforceRequest(msg.request, stored[frameKey(tab.id, frameId)] as PageVerdict | undefined);
+  // The request's own privacy flags are never trusted: this frame's record decides.
+  const enforce = async () => enforceRequest(msg.request, (await loadFrame(tabId, frameId, sender.url))?.verdict);
+  let request = await enforce();
   const rc = await rcValues();
   const wantsImages = rc.max_ladder_step >= 4 && frameId === 0 && tab.active && request.controls.some((c) => c.rect);
   const screenshot = wantsImages ? await capture(tab.windowId) : undefined;
+  // Privacy may have changed while the screenshot was taken.
+  if (screenshot) request = await enforce();
   await ensureOffscreen();
   let res: LabelResponse;
   try {
@@ -159,8 +204,7 @@ async function onLabelRequest(msg: Extract<Message, { type: "label-request" }>, 
     res = { labels: [] };
   }
   res ??= { labels: [] };
-  const host = hostOf(tab.url);
-  await updateTab(tab.id, host, (t) => recordResponse(t, res));
+  await updateTab(tabId, tab.url, (t) => recordResponse(t, res));
   if (res.cloudLog) {
     const log = ((await chrome.storage.local.get(CLOUD_LOG_KEY))[CLOUD_LOG_KEY] as CloudLogEntry[] | undefined) ?? [];
     await chrome.storage.local.set({
@@ -201,12 +245,12 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
     case "labels-applied": {
       const tab = sender.tab;
       if (tab?.id === undefined) return false;
-      return reply(updateTab(tab.id, hostOf(tab.url), (t) => recordCounts(t, sender.frameId ?? 0, msg.counts, msg.unnamed)));
+      return reply(updateTab(tab.id, tab.url, (t) => recordCounts(t, sender.frameId ?? 0, msg.counts, msg.unnamed)));
     }
+    case "privacy-signal":
+      return reply(onPrivacySignal(msg, sender));
     case "get-tab-state":
-      return reply(
-        chrome.tabs.get(msg.tabId).then(async (t) => tabState(await loadTab(msg.tabId, hostOf(t.url)))),
-      );
+      return reply(chrome.tabs.get(msg.tabId).then(async (t) => tabState(await loadTab(msg.tabId, t.url))));
     default:
       return false;
   }

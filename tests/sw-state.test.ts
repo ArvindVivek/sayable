@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   appendCloudLog,
+  currentRecord,
   emptyCounts,
   enforceRequest,
   frameVerdict,
+  markPrivate,
   newTab,
+  pageKey,
   pageVerdict,
   recordCounts,
   recordFrame,
   recordResponse,
   tabState,
+  type FrameRecord,
 } from "../src/sw/state";
 import { DEFAULT_GLOBAL_SETTINGS, DEFAULT_SITE_SETTINGS, RC_DEFAULTS, type LabelRequest } from "../src/shared/contracts";
 
@@ -74,9 +78,30 @@ describe("enforceRequest never trusts the page", () => {
   });
 });
 
+describe("sticky frame records", () => {
+  const pub = pageVerdict({ isPrivate: false, reason: "" }, DEFAULT_GLOBAL_SETTINGS, RC_DEFAULTS);
+  const rec = (url: string): FrameRecord => ({ url: pageKey(url), dom: { isPrivate: false, reason: "" }, verdict: pub });
+
+  it("a record only counts for the page it was made for (fragment ignored)", () => {
+    expect(currentRecord(rec("https://a.example/p"), "https://a.example/p#x")).toBeDefined();
+    expect(currentRecord(rec("https://a.example/p"), "https://a.example/q")).toBeUndefined();
+  });
+  it("a late private signal turns the frame private and turns the cloud off", () => {
+    const r = markPrivate(rec("https://a.example/p"), "https://a.example/p", "pw");
+    expect(r.verdict).toMatchObject({ isPrivate: true, cloudAllowed: false, reason: "pw" });
+    expect(r.dom).toEqual({ isPrivate: true, reason: "pw" });
+    expect(enforceRequest({ host: "a.example", pageTitle: "", isPrivate: false, cloudAllowed: true, controls: [] }, r.verdict)).toMatchObject(
+      { isPrivate: true, cloudAllowed: false },
+    );
+  });
+  it("a signal for a frame with no record still makes a private record", () => {
+    expect(markPrivate(undefined, "https://a.example/p", "pw").verdict).toMatchObject({ isPrivate: true, cloudAllowed: false });
+  });
+});
+
 describe("tab records", () => {
   it("sums counts over frames and remembers the last model source", () => {
-    let t = newTab("shop.example");
+    let t = newTab("https://shop.example/cart#top");
     t = recordCounts(t, 0, { ...emptyCounts(), rule: 3, device: 1 }, 1);
     t = recordCounts(t, 7, { ...emptyCounts(), cloud: 2 }, 0);
     t = recordCounts(t, 0, { ...emptyCounts(), rule: 4, device: 1 }, 2);
@@ -89,7 +114,7 @@ describe("tab records", () => {
   });
 
   it("a tab is private if any frame is private", () => {
-    let t = newTab("shop.example");
+    let t = newTab("https://shop.example/cart#top");
     t = recordFrame(t, { isPrivate: true, reason: "payment" });
     t = recordFrame(t, { isPrivate: false, reason: "" });
     expect(tabState(t).isPrivate).toBe(true);
