@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Neighborhood Newsletter (demo)</title>
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <p class="demo-banner">Demo: fake sign-up form, not real. Every control below is missing its name on purpose.</p>
+    <main class="page">
+      <h1>Join the newsletter</h1>
+      <form class="card" aria-label="Newsletter sign-up" onsubmit="return false">
+        <input id="f1" type="email" placeholder="Email" />
+        <input id="f2" type="text" autocomplete="tel" />
+        <input id="f5" type="text" name="postal_code" />
+        <input id="f9" type="date" autocomplete="bday" />
+        <div id="f3" class="subscribe" onclick="this.textContent='Thanks'" style="cursor:pointer"><i class="fa fa-bell"></i></div>
+      </form>
+
+      <div role="search" class="card">
+        <input id="f4" type="search" />
+      </div>
+
+      <h2>Saved drafts</h2>
+      <div id="spa" class="card">Loading drafts...</div>
+    </main>
+    <script src="spa.js"></script>
+  </body>
+</html>

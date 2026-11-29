@@ -1,0 +1,55 @@
+// The demo pages and their oracle stay in sync, and the rules never inject a confident wrong name.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { loadPage, runEval, score, type Answer, type Fixtures } from "../eval/run";
+
+const root = join(__dirname, "..");
+const read = (p: string) => readFileSync(join(root, p), "utf8");
+const answers = (JSON.parse(read("test-site/answers.json")) as { controls: Answer[] }).controls;
+const pages = {
+  "bank.html": loadPage(read("test-site/bank.html")),
+  "shop.html": loadPage(read("test-site/shop.html")),
+  "form.html": loadPage(read("test-site/form.html"), read("test-site/spa.js")),
+};
+const none: Fixtures = { synthetic: true, note: "", outputs: {} };
+
+describe("test site", () => {
+  it("has 30 controls in the oracle", () => {
+    expect(answers.length).toBe(30);
+  });
+
+  it("the scan finds exactly the oracle's controls: no misses, no false positives", () => {
+    const r = runEval(pages, answers, none);
+    expect(r.missed).toEqual([]);
+    expect(r.extraFound).toEqual([]);
+  });
+
+  it("rules alone never produce a confident-wrong name", () => {
+    const r = runEval(pages, answers, none);
+    const wrong = r.rows.filter((x) => x.confidentWrong).map((x) => `${x.id}: "${x.label}" (expected "${x.expected}")`);
+    expect(wrong).toEqual([]);
+  });
+
+  it("rules name every control the oracle marks as step 2", () => {
+    const r = runEval(pages, answers, none);
+    const step2 = new Set(answers.filter((a) => a.step === 2).map((a) => a.id));
+    const unnamed = r.rows.filter((x) => step2.has(x.id) && x.score === 0).map((x) => x.id);
+    expect(unnamed).toEqual([]);
+  });
+
+  it("the recorded fixtures cover every model-step control and pass the bar", () => {
+    const fixtures = JSON.parse(read("fixtures/model-outputs.json")) as Fixtures;
+    const r = runEval(pages, answers, fixtures);
+    expect(r.acceptable).toBeGreaterThanOrEqual(24);
+    expect(r.confidentWrong).toBe(0);
+  });
+
+  it("scores right, acceptable, and wrong", () => {
+    const a = { expected: "Download statement", acceptable: ["Download"] };
+    expect(score(a, "download statement")).toBe(2);
+    expect(score(a, "Download")).toBe(1);
+    expect(score(a, "Print")).toBe(0);
+    expect(score(a, "")).toBe(0);
+  });
+});

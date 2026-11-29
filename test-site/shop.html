@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fern and Field Outfitters (demo)</title>
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <p class="demo-banner">Demo: fake store, not real. Every control below is missing its name on purpose.</p>
+    <div class="promo">
+      Free shipping this week
+      <button id="s10" class="promo-close"><svg viewBox="0 0 24 24" width="16" height="16"><use href="#icon-close" /></svg></button>
+    </div>
+    <svg width="0" height="0" style="position:absolute">
+      <symbol id="icon-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2"/></symbol>
+    </svg>
+
+    <header class="bar">
+      <button id="s9" class="menu-toggle"><span class="material-symbols-outlined">menu</span></button>
+      <strong class="brand">Fern and Field</strong>
+      <nav class="links">
+        <button id="s3" class="icon-link"><i class="bi bi-search"></i></button>
+        <a id="s7" href="/account" class="icon-link">
+          <svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-5 15-5 16 0" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </a>
+        <a id="s1" href="/cart" class="icon-link">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 4h2l3 12h11l2-8H7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>
+        </a>
+      </nav>
+    </header>
+
+    <main class="page">
+      <h1>Trail Runner 2 Jacket</h1>
+      <section class="carousel">
+        <button id="s5" class="carousel-prev"></button>
+        <div class="slide">Photo 1 of 4</div>
+        <button id="s6" class="carousel-next"></button>
+      </section>
+      <p class="price">$129.00</p>
+      <div class="buy">
+        <button id="s4" class="add-bag"><img src="img/bag.svg" width="22" height="22" /></button>
+        <button id="s2" class="wishlist-btn">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 4-3 7-10 13z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+      </div>
+      <h2>Share this jacket</h2>
+      <div class="share">
+        <a id="s8" href="https://x.com/intent/post?url=example" class="icon-link"><i class="fa fa-x-twitter"></i></a>
+      </div>
+    </main>
+  </body>
+</html>

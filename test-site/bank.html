@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Maple Credit Union (demo)</title>
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <p class="demo-banner">Demo: fake bank, not real. Every control below is missing its name on purpose.</p>
+    <header class="bar">
+      <strong class="brand">Maple Credit Union</strong>
+      <nav class="links">
+        <a id="b7" href="/statements/2026-10.pdf" download class="icon-link">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 2h9l5 5v15H6z M14 2v6h6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </a>
+        <a id="b8" href="/messages" class="icon-link"><i class="fa fa-envelope"></i></a>
+      </nav>
+    </header>
+
+    <main class="page">
+      <h1>Everyday Checking ****4821</h1>
+      <div role="toolbar" class="toolbar">
+        <button id="b1" class="tool">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+        <button id="b2" class="tool"><i class="fa fa-print"></i></button>
+        <button id="b3" class="tool"><span class="material-icons">filter_list</span></button>
+        <button id="b4" class="tool">
+          <svg class="lucide lucide-search" viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+        <button id="b5" class="tool"><i class="fa fa-gear" aria-hidden="true"></i></button>
+        <button id="b6" class="tool" data-testid="sign-out-btn">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M10 4H4v16h6M14 8l4 4-4 4M18 12H9" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+      </div>
+
+      <h2>Recent transactions</h2>
+      <table class="tx">
+        <thead><tr><th>Date</th><th>Payee</th><th>Amount</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>Oct 28</td><td>Payee: Acme Grocery</td><td>-$54.12</td><td><button id="b9" class="row-menu"><span class="material-icons">more_vert</span></button></td></tr>
+          <tr><td>Oct 27</td><td>Payee: City Water</td><td>-$31.00</td><td><button id="b10" class="row-menu"><span class="material-icons">more_vert</span></button></td></tr>
+          <tr><td>Oct 25</td><td>Payroll deposit</td><td>+$2,140.00</td><td><button id="b11" class="row-menu"><span class="material-icons">more_vert</span></button></td></tr>
+        </tbody>
+      </table>
+
+      <h2>Confirm a transfer</h2>
+      <form class="card" onsubmit="return false">
+        <label for="pw">Password</label>
+        <input id="pw" type="password" autocomplete="current-password" />
+        <button type="submit">Confirm</button>
+      </form>
+    </main>
+  </body>
+</html>

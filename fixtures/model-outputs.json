@@ -1,0 +1,11 @@
+{
+  "synthetic": true,
+  "note": "Hand-written stand-ins in the shape of real model answers, for the controls the rules cannot name. No Gemini Nano or cloud run has been recorded yet: replace these with outputs recorded from the owner's Chrome profile (see docs/build-plan.md) and set synthetic to false. The eval prints a warning while synthetic is true.",
+  "outputs": {
+    "b1": { "label": "Download statement", "confidence": "medium", "source": "device", "step": 3, "ms": 1400 },
+    "s2": { "label": "Add to wishlist", "confidence": "medium", "source": "device", "step": 3, "ms": 1250 },
+    "s4": { "label": "Add to bag", "confidence": "high", "source": "device", "step": 4, "ms": 2900 },
+    "s5": { "label": "Previous photo", "confidence": "medium", "source": "device", "step": 4, "ms": 3100 },
+    "s6": { "label": "Next photo", "confidence": "medium", "source": "cloud", "step": 5, "ms": 900 }
+  }
+}
