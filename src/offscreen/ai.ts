@@ -31,6 +31,7 @@ import {
   type RemoteConfigValues,
 } from "../shared/contracts";
 import { buildPrompt, meetsFloor, parseLabels, SYSTEM_PROMPT } from "../shared/labels";
+import { hostIsSensitive } from "../rules/privacy";
 
 /** Thrown when a private-page request comes back from anywhere but the device. Never swallowed silently. */
 export class PrivacyBreach extends Error {
@@ -113,6 +114,29 @@ function getCloudApp(): FirebaseApp {
   return cloudApp;
 }
 
+/** Longest DNS name, and a cap so a bad config cannot make every host check slow. */
+const MAX_HOST_LENGTH = 253;
+const MAX_EXTRA_HOSTS = 500;
+
+/**
+ * Parses the Remote Config `extra_private_hosts` value: a JSON array of host globs such as "*.bank.example".
+ * Anything that is not a host-shaped string is dropped; a value that is not an array gives an empty list.
+ */
+export function parseHostList(raw: string): string[] {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter((h): h is string => typeof h === "string")
+    .map((h) => h.trim().toLowerCase())
+    .filter((h) => h.length > 0 && h.length <= MAX_HOST_LENGTH && /^[a-z0-9*.-]+$/.test(h))
+    .slice(0, MAX_EXTRA_HOSTS);
+}
+
 /** Remote Config for the public path only. Falls back to in-code defaults on any failure. */
 async function loadRemoteConfig(): Promise<void> {
   if (rcLoaded || !config) return;
@@ -126,19 +150,13 @@ async function loadRemoteConfig(): Promise<void> {
     };
     await fetchAndActivate(rc);
     const floor = getValue(rc, "min_inject_confidence").asString() as Confidence;
-    let extra: string[] = [];
-    try {
-      extra = JSON.parse(getValue(rc, "extra_private_hosts").asString()) as string[];
-    } catch {
-      extra = [];
-    }
     rcValues = {
       cloud_enabled: getValue(rc, "cloud_enabled").asBoolean(),
       cloud_model: getValue(rc, "cloud_model").asString() || RC_DEFAULTS.cloud_model,
       max_ladder_step: getValue(rc, "max_ladder_step").asNumber() || RC_DEFAULTS.max_ladder_step,
       batch_size: getValue(rc, "batch_size").asNumber() || RC_DEFAULTS.batch_size,
       min_inject_confidence: ["high", "medium"].includes(floor) ? floor : RC_DEFAULTS.min_inject_confidence,
-      extra_private_hosts: Array.isArray(extra) ? extra : [],
+      extra_private_hosts: parseHostList(getValue(rc, "extra_private_hosts").asString()),
       shared_cache_enabled: getValue(rc, "shared_cache_enabled").asBoolean(),
       prompt_version: getValue(rc, "prompt_version").asString() || RC_DEFAULTS.prompt_version,
     };
@@ -255,14 +273,28 @@ export async function nameOnDevice(req: LabelRequest): Promise<LabelResponse> {
   return { labels: parseLabels(result.response.text(), r, "device") };
 }
 
+/**
+ * The service worker classified the page before Remote Config was fetched here, so a host added only in
+ * Remote Config is checked again now that the list is loaded.
+ */
+const remotelyPrivate = (req: LabelRequest): boolean => hostIsSensitive(req.host, rcValues.extra_private_hosts);
+
 function cloudPermitted(req: LabelRequest): boolean {
-  return config !== null && !req.isPrivate && req.cloudAllowed && rcValues.cloud_enabled && rcValues.max_ladder_step >= 5;
+  return (
+    config !== null &&
+    !req.isPrivate &&
+    req.cloudAllowed &&
+    rcValues.cloud_enabled &&
+    rcValues.max_ladder_step >= 5 &&
+    !remotelyPrivate(req)
+  );
 }
 
 /** Public pages with the cloud allowed: steps 3-4 through PREFER_ON_DEVICE, then step 5 in the cloud. */
 export async function nameHybrid(req: LabelRequest): Promise<LabelResponse> {
   if (req.isPrivate) throw new PrivacyBreach("nameHybrid called for a private page");
   await loadRemoteConfig();
+  if (remotelyPrivate(req)) return nameOnDevice({ ...req, isPrivate: true, cloudAllowed: false });
   if (!cloudPermitted(req)) return nameOnDevice(req);
   const r = stripImages(req);
   let labels: LabelResult[] = [];

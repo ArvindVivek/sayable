@@ -8,6 +8,8 @@ const sdk = vi.hoisted(() => ({
   getAI: vi.fn((app: unknown) => ({ app })),
   generate: vi.fn(),
   getGenerativeModel: vi.fn(),
+  /** Remote Config values a test sets on top of the defaults below. */
+  rc: {} as Record<string, unknown>,
 }));
 
 vi.mock("firebase/app", () => ({ initializeApp: sdk.initializeApp }));
@@ -20,7 +22,7 @@ vi.mock("firebase/remote-config", () => ({
       cloud_enabled: true, cloud_model: "gemini-3.5-flash-lite", max_ladder_step: 5, batch_size: 8,
       min_inject_confidence: "medium", extra_private_hosts: "[]", shared_cache_enabled: true, prompt_version: "p1",
     };
-    const v = defaults[key];
+    const v = key in sdk.rc ? sdk.rc[key] : defaults[key];
     return { asString: () => String(v), asBoolean: () => v === true, asNumber: () => Number(v) };
   },
 }));
@@ -36,7 +38,7 @@ vi.mock("firebase/ai", async (importOriginal) => {
 });
 
 import { InferenceMode, InferenceSource } from "firebase/ai";
-import { labelBatch, nameHybrid, PrivacyBreach, setFirebaseConfigForTests } from "../src/offscreen/ai";
+import { labelBatch, nameHybrid, parseHostList, PrivacyBreach, setFirebaseConfigForTests } from "../src/offscreen/ai";
 import type { LabelRequest } from "../src/shared/contracts";
 
 const request = (isPrivate: boolean, cloudAllowed = true): LabelRequest => ({
@@ -59,6 +61,7 @@ let fetchSpy: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  sdk.rc = {};
   fetchSpy = vi.fn(async () => new Response("{}"));
   vi.stubGlobal("fetch", fetchSpy);
   sdk.getGenerativeModel.mockImplementation(() => ({ generateContent: sdk.generate }));
@@ -151,5 +154,51 @@ describe("public pages", () => {
     const r = await labelBatch(request(false));
     expect(modesUsed()).toEqual([InferenceMode.PREFER_ON_DEVICE, InferenceMode.ONLY_IN_CLOUD]);
     expect(r.labels).toEqual([{ id: "c1", label: "Next slide", confidence: "high", source: "cloud" }]);
+  });
+});
+
+describe("a host made private only in Remote Config", () => {
+  beforeEach(() => {
+    sdk.rc = { extra_private_hosts: JSON.stringify(["*.bank.example", 42, null, "", "SHOP.example", "bad host!"]) };
+  });
+
+  it("never calls the cloud, even though the request arrived public", async () => {
+    sdk.generate.mockResolvedValue(answer(InferenceSource.IN_CLOUD));
+    const r = await labelBatch(request(false));
+    expect(sdk.fetchAndActivate).toHaveBeenCalled();
+    expect(r).toEqual({ labels: [], skipped: "device-not-ready" });
+    expect(sdk.generate).not.toHaveBeenCalled();
+    expect(modesUsed()).not.toContain(InferenceMode.ONLY_IN_CLOUD);
+  });
+
+  it("with Nano ready, uses only the ONLY_ON_DEVICE model and keeps the tripwire", async () => {
+    installLanguageModel("available");
+    sdk.generate.mockResolvedValue(answer(InferenceSource.ON_DEVICE));
+    const r = await labelBatch(request(false));
+    expect(modesUsed()).toEqual([InferenceMode.ONLY_ON_DEVICE]);
+    expect(r.labels[0]?.source).toBe("device");
+    expect(r.cloudLog).toBeUndefined();
+  });
+
+  it("other hosts still reach the cloud", async () => {
+    sdk.generate.mockResolvedValue(answer(InferenceSource.IN_CLOUD, "Next slide"));
+    const r = await labelBatch({ ...request(false), host: "news.example" });
+    expect(modesUsed()).toEqual([InferenceMode.ONLY_IN_CLOUD]);
+    expect(r.labels[0]?.source).toBe("cloud");
+  });
+});
+
+describe("parseHostList", () => {
+  it("keeps host-shaped strings and drops everything else", () => {
+    expect(parseHostList(JSON.stringify(["*.bank.example", 42, null, "", " SHOP.example ", "bad host!", { a: 1 }]))).toEqual([
+      "*.bank.example",
+      "shop.example",
+    ]);
+  });
+  it("a value that is not a JSON array gives an empty list", () => {
+    expect(parseHostList("not json")).toEqual([]);
+    expect(parseHostList('"shop.example"')).toEqual([]);
+    expect(parseHostList('{"0":"shop.example"}')).toEqual([]);
+    expect(parseHostList("null")).toEqual([]);
   });
 });
