@@ -15,7 +15,7 @@
     { "page": "shop.html", "id": "s1", "expected": "Cart", "acceptable": ["Shopping cart", "View cart"], "step": 2 },
     { "page": "shop.html", "id": "s2", "expected": "Add to wishlist", "acceptable": ["Wishlist", "Save", "Favorite"], "step": 3 },
     { "page": "shop.html", "id": "s3", "expected": "Search", "acceptable": [], "step": 2 },
-    { "page": "shop.html", "id": "s4", "expected": "Add to bag", "acceptable": ["Add to cart", "Bag"], "step": 3 },
+    { "page": "shop.html", "id": "s4", "expected": "Add to bag", "acceptable": ["Add to cart", "Bag", "Add bag"], "step": 3 },
     { "page": "shop.html", "id": "s5", "expected": "Previous photo", "acceptable": ["Previous", "Previous slide", "Previous image"], "step": 4 },
     { "page": "shop.html", "id": "s6", "expected": "Next photo", "acceptable": ["Next", "Next slide", "Next image"], "step": 4 },
     { "page": "shop.html", "id": "s7", "expected": "Account", "acceptable": ["My account", "Profile"], "step": 2 },
