@@ -25,6 +25,8 @@
 
 Screenshots show every frame, so crops of a public request are taken only when every frame in the tab (from `webNavigation.getAllFrames`) has a current public record; crops of a private request stay on the device. The asking tab must be the active tab, on the same page, before and after the capture. A frame with no content script (for example `about:blank`) has no record, so its tab gets no cloud crops: this is the deliberate fail-closed cost.
 
+Only the extension may message the offscreen document (no `sender.tab`, our own id and origin), and a request without the service worker's `enforcedBy` mark is treated as private.
+
 Model answers are untrusted: page text in the prompt is JSON-quoted or flattened to one line, and `rejectLabel` drops names that are too long, look like a URL or an instruction, or contradict the control (a close button named "Confirm purchase").
 
 Nothing from a private page is cached for sharing, logged, or sent. Rules and on-device runs are only counted.

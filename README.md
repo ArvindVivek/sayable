@@ -78,7 +78,7 @@ Note: the demo pages on `localhost` count as private (a local address), so they 
 
 | Command | Result (2026-11-28) |
 |---|---|
-| `npm test` | 267/267 tests in 13 files, no network and no keys |
+| `npm test` | 276/276 tests in 14 files, no network and no keys |
 | `npm run typecheck` | 0 errors |
 | `npm run lint` | 0 errors |
 | `npm run build` | release build into `dist/`: no sourcemaps, refuses to run with a debug token set (`npm run build:dev` is the only build that uses one) |
@@ -96,6 +96,7 @@ Security fixes from review, each with tests:
 - **Prompt injection** (`tests/labels.test.ts`): page text is JSON-quoted or flattened to one line, the system prompt says context is data, and every model name is checked in code (length, URLs, instructions, a close button named "Confirm purchase").
 - **Remote Config's private hosts** are checked again in the offscreen document before any cloud call (`tests/private-gate.test.ts`).
 - **No debug token in a release build** (`tests/build.test.ts`).
+- **The offscreen document listens only to the extension**: messages from a tab, another extension, or a web origin are refused, and a request the service worker did not check is named on the device only (`tests/offscreen.test.ts`).
 
 ### Eval on the demo pages
 
