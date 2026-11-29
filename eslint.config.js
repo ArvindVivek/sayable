@@ -14,4 +14,6 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
     },
   },
+  // Global declarations must use `declare var` so they appear on `self` (`'LanguageModel' in self`).
+  { files: ["**/*.d.ts"], rules: { "no-var": "off" } },
 );

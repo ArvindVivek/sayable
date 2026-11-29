@@ -27,8 +27,10 @@ export interface ControlContext {
   /** For example "3rd of 5 buttons in toolbar after 'Statements'". */
   position: string;
   formContext: string;
-  /** Base64 PNG crop for step 4, only when the control is in view. */
+  /** Base64 PNG crop for step 4, only when the control is in view. Filled in by the service worker. */
   pngBase64?: string;
+  /** Viewport rectangle in CSS pixels, top frame only, used to crop the PNG. Never sent to a model. */
+  rect?: { x: number; y: number; width: number; height: number };
 }
 
 /** A batch of up to `batch_size` controls sent to the offscreen document for steps 3-5. */
@@ -39,6 +41,8 @@ export interface LabelRequest {
   isPrivate: boolean;
   /** The user's "Ask Google's cloud for hard ones on public pages" switch. */
   cloudAllowed: boolean;
+  /** devicePixelRatio, for cropping at full resolution. */
+  dpr?: number;
   controls: ControlContext[];
 }
 
@@ -114,16 +118,50 @@ export interface SiteSettings {
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = { enabled: true, keepOnDevice: false };
+export const siteKey = (host: string): string => `site:${host}`;
+
+/** Settings for every site, stored in chrome.storage.local under `settings`. */
+export interface GlobalSettings {
+  /** "Ask Google's cloud for hard ones on public pages". On by default and explained on first run. */
+  cloudAllowed: boolean;
+  /** "Show names on screen" tags for voice-control users. */
+  showTags: boolean;
+  /** Put "suggested" into the name itself instead of the description. */
+  suggestedInName: boolean;
+}
+export const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = { cloudAllowed: true, showTags: false, suggestedInName: false };
+export const SETTINGS_KEY = "settings";
+export const CLOUD_LOG_KEY = "cloudLog";
+export const RC_KEY = "remoteConfig";
+/** The "Sent to Google's cloud" log keeps this many entries. */
+export const CLOUD_LOG_MAX = 200;
+
+export interface CloudLogEntry {
+  ts: number;
+  host: string;
+  request: string;
+  response: string;
+}
+
+/** What the service worker tells a frame after it reports in. */
+export interface PageVerdict {
+  isPrivate: boolean;
+  reason: string;
+  cloudAllowed: boolean;
+  minConfidence: Confidence;
+  batchSize: number;
+  promptVersion: string;
+}
 
 /** Messages. The `type` field is the router key. */
 export type Message =
-  | { type: "page-report"; host: string; isPrivate: boolean; privateReason: string; isTop: boolean }
+  | { type: "page-report"; domPrivate: boolean; domReason: string }
   | { type: "label-request"; request: LabelRequest }
-  | { type: "labels-applied"; counts: Partial<Record<LabelSource, number>>; unnamed: number }
-  | { type: "offscreen-label"; request: LabelRequest }
-  | { type: "device-status" }
+  | { type: "labels-applied"; counts: Record<LabelSource, number>; unnamed: number }
+  | { type: "offscreen-label"; target: "offscreen"; request: LabelRequest }
+  | { type: "offscreen-device-status"; target: "offscreen" }
+  | { type: "offscreen-rc"; target: "offscreen" }
   | { type: "get-tab-state"; tabId: number }
-  | { type: "site-settings-changed"; host: string; settings: SiteSettings }
-  | { type: "get-privacy"; host: string };
+  | { type: "rename-focused" };
 
 export const PROMPT_VERSION = RC_DEFAULTS.prompt_version;
