@@ -20,8 +20,9 @@ for (const x of r.rows) {
   console.log(pad(x.id, 5) + pad(x.step === null ? "-" : String(x.step), 6) + pad(String(x.score), 7) + pad(x.label || "(none)", 30) + x.expected);
 }
 console.log("");
-console.log(`Acceptable or better: ${r.acceptable}/${r.total}`);
-console.log(`Confident-wrong (would have been injected): ${r.confidentWrong}`);
+console.log(`Rules only (step 2, measured): ${r.rulesAcceptable}/${r.total} acceptable or better, ${r.rulesConfidentWrong} confident-wrong`);
+const allSteps = r.synthetic ? "With hand-written stand-ins for steps 3-5 (NOT a measured model result)" : "All steps (recorded model outputs)";
+console.log(`${allSteps}: ${r.acceptable}/${r.total} acceptable or better, ${r.confidentWrong} confident-wrong (would have been injected)`);
 console.log(`Named per step: ${Object.entries(r.byStep).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 console.log(`Scan misses: ${r.missed.length}, false positives: ${r.extraFound.length}`);
 if (r.medianModelMs !== null) console.log(`Median model time: ${r.medianModelMs} ms`);

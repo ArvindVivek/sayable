@@ -52,9 +52,13 @@ export interface EvalReport {
   /** Controls the scan found that the oracle does not list (false positives), and the reverse. */
   extraFound: string[];
   missed: string[];
+  /** All steps. When `synthetic` is true, steps 3-5 are hand-written stand-ins, so this is not a measured result. */
   acceptable: number;
   total: number;
   confidentWrong: number;
+  /** Step 2 (rules) only: the part of the eval that runs for real, with no model. */
+  rulesAcceptable: number;
+  rulesConfidentWrong: number;
   byStep: Record<string, number>;
   medianModelMs: number | null;
   synthetic: boolean;
@@ -125,6 +129,8 @@ export function runEval(pages: Record<string, Window>, answers: Answer[], fixtur
     acceptable: rows.filter((r) => r.score > 0).length,
     total: rows.length,
     confidentWrong: rows.filter((r) => r.confidentWrong).length,
+    rulesAcceptable: rows.filter((r) => r.step === 2 && r.score > 0).length,
+    rulesConfidentWrong: rows.filter((r) => r.step === 2 && r.confidentWrong).length,
     byStep,
     medianModelMs: ms.length ? ms[Math.floor(ms.length / 2)]! : null,
     synthetic: fixtures.synthetic,

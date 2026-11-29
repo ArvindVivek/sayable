@@ -43,6 +43,10 @@ describe("test site", () => {
     const r = runEval(pages, answers, fixtures);
     expect(r.acceptable).toBeGreaterThanOrEqual(24);
     expect(r.confidentWrong).toBe(0);
+    // The rules-only score is reported on its own; the stand-ins never count toward it.
+    expect(r.rulesAcceptable).toBe(r.rows.filter((x) => x.source === "rule" && x.score > 0).length);
+    expect(r.rulesAcceptable).toBeLessThan(r.acceptable);
+    expect(r.rulesConfidentWrong).toBe(0);
   });
 
   it("scores right, acceptable, and wrong", () => {
