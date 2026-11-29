@@ -30,7 +30,8 @@ const firebaseConfigPlugin = {
 function readEnvLocal() {
   // The build test sets SAYABLE_IGNORE_ENV_LOCAL so a developer's own token cannot change its result.
   if (process.env.SAYABLE_IGNORE_ENV_LOCAL === "1") return {};
-  const file = join(root, ".env.local");
+  // SAYABLE_ENV_LOCAL lets the build test point at its own file.
+  const file = process.env.SAYABLE_ENV_LOCAL || join(root, ".env.local");
   if (!existsSync(file)) return {};
   const out = {};
   for (const line of readFileSync(file, "utf8").split("\n")) {
@@ -40,12 +41,16 @@ function readEnvLocal() {
   return out;
 }
 const env = readEnvLocal();
-const debugToken = (process.env.SAYABLE_APPCHECK_DEBUG_TOKEN || env.SAYABLE_APPCHECK_DEBUG_TOKEN || "").trim();
+// .env.local is the developer's dev-token store, so only a dev build reads the token from it. A release build
+// ignores it (and checks below that its value never reaches dist/), but refuses a token passed explicitly.
+const localToken = (env.SAYABLE_APPCHECK_DEBUG_TOKEN || "").trim();
+const explicitToken = (process.env.SAYABLE_APPCHECK_DEBUG_TOKEN || "").trim();
+const debugToken = dev ? explicitToken || localToken : "";
 
-if (debugToken && !dev) {
+if (explicitToken && !dev) {
   console.error(
     "Refusing to build: an App Check debug token is set (SAYABLE_APPCHECK_DEBUG_TOKEN). " +
-      "A release build must never carry it. Use `npm run build:dev` for local testing, or remove the token.",
+      "A release build must never carry it. Use `npm run build:dev` for local testing, or unset it.",
   );
   process.exit(1);
 }
@@ -86,6 +91,7 @@ if (!dev) {
     const text = readFileSync(file, "utf8");
     if (/sourceMappingURL=/.test(text)) problems.push(`${name}: sourcemap link`);
     if (/FIREBASE_APPCHECK_DEBUG_TOKEN\s*=\s*["'`][^"'`]+/.test(text)) problems.push(`${name}: inlined debug token`);
+    if (localToken && text.includes(localToken)) problems.push(`${name}: the .env.local debug token`);
   }
   if (problems.length) {
     console.error(`Release build check failed:\n  ${problems.join("\n  ")}`);

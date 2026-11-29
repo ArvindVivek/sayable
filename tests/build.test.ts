@@ -1,6 +1,6 @@
 // The release build never carries an App Check debug token or a sourcemap. Runs the real build script.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -42,6 +42,18 @@ describe("release build", { timeout: 60_000 }, () => {
     expect(r.files.filter((f) => f.endsWith(".map"))).toEqual([]);
     expect(r.text).not.toContain("sourceMappingURL=");
     expect(r.text).not.toMatch(/FIREBASE_APPCHECK_DEBUG_TOKEN\s*=\s*["'`][^"'`]+/);
+  });
+
+  it("ignores a token in .env.local: the release build succeeds and never contains it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sayable-env-"));
+    outs.push(dir);
+    const file = join(dir, ".env.local");
+    writeFileSync(file, `SAYABLE_APPCHECK_DEBUG_TOKEN=${TOKEN}\n`);
+    const release = runBuild({ SAYABLE_IGNORE_ENV_LOCAL: "", SAYABLE_ENV_LOCAL: file });
+    expect(release.status).toBe(0);
+    expect(release.text).not.toContain(TOKEN);
+    const devBuild = runBuild({ SAYABLE_IGNORE_ENV_LOCAL: "", SAYABLE_ENV_LOCAL: file }, ["--dev"]);
+    expect(devBuild.text).toContain(TOKEN);
   });
 
   it("only the explicit dev build inlines the token (so the check above is meaningful)", () => {
