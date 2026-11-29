@@ -78,13 +78,15 @@ Note: the demo pages on `localhost` count as private (a local address), so they 
 
 | Command | Result (2026-11-28) |
 |---|---|
-| `npm test` | 278/278 tests in 14 files, no network and no keys |
+| `npm test` | 281/281 tests in 15 files, no network and no keys |
 | `npm run typecheck` | 0 errors |
 | `npm run lint` | 0 errors |
 | `npm run build` | release build into `dist/`: no sourcemaps, refuses to run with a debug token set (`npm run build:dev` is the only build that uses one) |
 | `npm run gate` | all four above |
-| `npm run eval` | rules alone: 25/30 acceptable, 0 confident-wrong; rules plus the recorded Gemini Nano run: 29/30, 1 confident-wrong (below) |
+| `npm run eval` | rules alone: 25/30 acceptable, 0 confident-wrong; rules plus the recorded Gemini Nano run: 29/30, 1 confident-wrong; rules plus the recorded cloud run: 29/30, 0 confident-wrong (below) |
 | `npm run eval:nano` | runs Gemini Nano live in Chrome and records a new fixture (needs `SAYABLE_NANO_PROFILE`) |
+| `npm run eval:cloud` | runs the dev build on the demo pages, on localhost and on `sayable-hybrid.web.app`, and records the cloud fixture (run `npm run build:dev` first) |
+| `npm run deploy:firebase` | publishes `test-site/` to Firebase Hosting and `remoteconfig.template.json` to Remote Config |
 | `npm run screenshots` | loads `dist/` into Chromium and saves `docs/screenshots/` |
 
 Tests that guard privacy and trust: private pages make **zero network requests** even when Nano is missing (`tests/zero-network.test.ts`, `tests/private-gate.test.ts`); Sayable never overwrites a site's name and the site always wins (`tests/content.test.ts`); remembered names respect the prompt version and expire (`tests/cache.test.ts`).
@@ -109,9 +111,16 @@ Security fixes from review, each with tests:
 | Rules, then Gemini Nano (steps 3-4, real Chrome 158, 3 runs) | **29, 28, 28 of 30**, with **1, 2, 2 confident-wrong** (Nano named 4, 3, 3 of the 5 hard controls) |
 | Gemini Nano alone on all 30 (1 run each) | 13/30 with text and image, 10/30 text only: Nano is the backup, not the main namer |
 | Nano time per request (this Mac, under heavy load) | median 15-19 s; first prompt after launch 14 s; a batch of 8 often passes the 20 s timeout |
+| Rules, then the cloud (step 5, `gemini-3.5-flash-lite`, on `sayable-hybrid.web.app`, 4 runs) | **29/30, 0 confident-wrong** in every run: all 4 hard shop controls right; `inferenceSource` was `in_cloud` |
+| Cloud time per request (one request of 4 controls) | 2.0, 2.4, 3.5 and 10.3 s, median about 3 s |
+| The same pages on localhost (private) | **0 requests** to Google's servers from the offscreen document, 0 cloud log entries |
 | Scan | 0 missed controls, 0 false positives |
 
-What Nano got wrong: the wishlist heart on a jacket card became "Download Jacket" (all 3 runs), and the bag button became "Add jacket" (2 of 3). Both were said at high confidence, so they would have been applied. The cloud step is not in these numbers.
+What Nano got wrong: the wishlist heart on a jacket card became "Download Jacket" (all 3 runs), and the bag button became "Add jacket" (2 of 3). Both were said at high confidence, so they would have been applied. The cloud named both right ("Add to wishlist", "Add to bag").
+
+The one control left unnamed in the cloud run is b1 on the bank page. That page has a password field, so it is private on any host and never goes to the cloud; in a browser with Nano, step 4 names it ("Download statement" in all 3 Nano runs). The Nano and cloud runs were separate browsers, so a full ladder with both in one browser was not measured. In that ladder, Nano would still answer s2 first at high confidence, and the cloud only gets what Nano leaves below the confidence floor.
+
+How the cloud run was measured: `npm run eval:cloud` loads the dev build (Firebase config plus App Check debug token, enforcement on) into Playwright's Chromium, which has no Nano, so every control the rules leave on a public page goes to step 5. It visits the three pages on localhost first, then on Firebase Hosting, and watches the offscreen document's network over the DevTools protocol. Remote Config was fetched from the server (status 200) and matched `RC_DEFAULTS`. Everything is in `fixtures/model-outputs-cloud.json`.
 
 How it was measured: `npm run eval:nano` runs the extension's own code (scan, rules, context, image crop, `labelBatch` on the device, `rejectLabel`) on the demo pages in Chrome with a spare profile (`SAYABLE_NANO_PROFILE`) holding a copy of the model, with no Firebase config. Every run, raw reply, and rejected name is in `fixtures/model-outputs-nano-chrome158.json`; `npm run eval` replays the first run. The extension wiring itself (service worker and offscreen document) was not driven in this run. The old hand-written stand-ins stay in `fixtures/model-outputs.json` and are not quoted anywhere.
 
