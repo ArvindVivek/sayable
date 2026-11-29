@@ -158,8 +158,8 @@ export type Message =
   | { type: "page-report"; domPrivate: boolean; domReason: string }
   | { type: "label-request"; request: LabelRequest }
   | { type: "labels-applied"; counts: Record<LabelSource, number>; unnamed: number }
-  | { type: "offscreen-label"; target: "offscreen"; request: LabelRequest }
-  | { type: "offscreen-device-status"; target: "offscreen" }
+  /** `screenshot` is a captureVisibleTab data URL; the offscreen document crops each control's `rect` from it. */
+  | { type: "offscreen-label"; target: "offscreen"; request: LabelRequest; screenshot?: string }
   | { type: "offscreen-rc"; target: "offscreen" }
   | { type: "get-tab-state"; tabId: number }
   | { type: "rename-focused" };
