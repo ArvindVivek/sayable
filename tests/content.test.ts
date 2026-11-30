@@ -194,6 +194,30 @@ describe("Namer", () => {
     expect(n.counts).toMatchObject({ rule: 1, device: 1 });
   });
 
+  it("reports the rule names and the controls still pending before the model answers", async () => {
+    page(`<button id="r"><i class="fa fa-print"></i></button><button id="m"><svg><path d="M1 2L3 4"/></svg></button>`);
+    const reports: Array<{ rule: number; device: number; unnamed: number; pending: number }> = [];
+    let answer: (res: LabelResponse) => void = () => {};
+    let asked: () => void = () => {};
+    const wasAsked = new Promise<void>((resolve) => (asked = resolve));
+    const d = deps({
+      requestLabels: (req) => {
+        asked();
+        return new Promise<LabelResponse>((resolve) => {
+          answer = resolve;
+        }).then(() => ({ labels: req.controls.map((c) => ({ id: c.id, label: "Add to wishlist", confidence: "high", source: "device" })) }));
+      },
+      report: (counts, unnamed, pending) => reports.push({ rule: counts.rule, device: counts.device, unnamed, pending }),
+    });
+    const done = new Namer(document, d).pass(document);
+    await wasAsked;
+    // The model has not answered yet, but the popup already hears about the rule name and the one still in flight.
+    expect(reports).toEqual([{ rule: 1, device: 0, unnamed: 0, pending: 1 }]);
+    answer({ labels: [] });
+    await done;
+    expect(reports.at(-1)).toEqual({ rule: 1, device: 1, unnamed: 0, pending: 0 });
+  });
+
   it("uses the cache on the second visit with no model call", async () => {
     const cache = new LabelCache(memoryStore(), "p1");
     const html = `<button id="m"><svg><path d="M1 2L3 4"/></svg></button>`;

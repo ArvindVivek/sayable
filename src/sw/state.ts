@@ -135,7 +135,7 @@ export interface TabRecord {
   host: string;
   privacy: PrivacyVerdict;
   /** Counts per frame id, summed for the popup. */
-  frames: Record<string, { counts: Record<LabelSource, number>; unnamed: number }>;
+  frames: Record<string, { counts: Record<LabelSource, number>; unnamed: number; pending: number }>;
   lastModelSource: "device" | "cloud" | "none";
 }
 
@@ -152,8 +152,14 @@ export function recordFrame(tab: TabRecord, privacy: PrivacyVerdict): TabRecord 
   return { ...tab, privacy: stricter(tab.privacy, privacy) };
 }
 
-export function recordCounts(tab: TabRecord, frameId: number, counts: Record<LabelSource, number>, unnamed: number): TabRecord {
-  return { ...tab, frames: { ...tab.frames, [String(frameId)]: { counts, unnamed } } };
+export function recordCounts(
+  tab: TabRecord,
+  frameId: number,
+  counts: Record<LabelSource, number>,
+  unnamed: number,
+  pending: number,
+): TabRecord {
+  return { ...tab, frames: { ...tab.frames, [String(frameId)]: { counts, unnamed, pending } } };
 }
 
 export function recordResponse(tab: TabRecord, res: LabelResponse): TabRecord {
@@ -165,9 +171,12 @@ export function recordResponse(tab: TabRecord, res: LabelResponse): TabRecord {
 export function tabState(tab: TabRecord): TabState {
   const counts = emptyCounts();
   let unnamed = 0;
+  let pending = 0;
   for (const f of Object.values(tab.frames)) {
     for (const k of Object.keys(counts) as LabelSource[]) counts[k] += f.counts[k] ?? 0;
     unnamed += f.unnamed;
+    // Records saved before `pending` existed have none.
+    pending += f.pending ?? 0;
   }
   return {
     host: tab.host,
@@ -175,6 +184,7 @@ export function tabState(tab: TabRecord): TabState {
     privateReason: tab.privacy.reason,
     counts,
     unnamed,
+    pending,
     lastModelSource: tab.lastModelSource,
     deviceStatus: "unknown",
   };

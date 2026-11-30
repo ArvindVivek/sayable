@@ -95,12 +95,12 @@ export interface PopupInput {
   supported: boolean;
   /** Loading threw, or the tab's state never came on a page Sayable can run on. */
   failed: boolean;
-  state: Pick<TabState, "counts" | "unnamed" | "isPrivate" | "privateReason"> | null;
+  state: Pick<TabState, "counts" | "unnamed" | "pending" | "isPrivate" | "privateReason"> | null;
   site: SiteSettings;
   settings: GlobalSettings;
 }
 
-export type StatusKind = "named" | "unnamed-only" | "clear" | "off-site" | "off-all" | "blocked" | "error";
+export type StatusKind = "named" | "working" | "unnamed-only" | "clear" | "off-site" | "off-all" | "blocked" | "error";
 
 export interface StatusView {
   kind: StatusKind;
@@ -127,13 +127,18 @@ export function statusView(input: PopupInput): StatusView {
 
   const named = totalNamed(input.state.counts);
   const unnamed = Math.max(0, Math.floor(Number(input.state.unnamed)) || 0);
+  const pending = Math.max(0, Math.floor(Number(input.state.pending)) || 0);
+  // While the model is still answering, nothing is known to be "all named" yet.
+  if (named === 0 && pending > 0) {
+    return status("working", [pending, pending === 1 ? " control being named…" : " controls being named…"]);
+  }
   if (named === 0 && unnamed === 0) return status("clear", ["Every button and link on this page already has a name."]);
   if (named === 0) {
     return status("unnamed-only", [unnamed, unnamed === 1 ? " control on this page still has no name." : " controls on this page still have no name."]);
   }
   const parts: Array<string | number> = [named, named === 1 ? " control named on this page." : " controls named on this page."];
   if (unnamed > 0) parts.push(" ", unnamed, unnamed === 1 ? " still has no name." : " still have no name.");
-  return status("named", parts);
+  return status("named", parts, pending > 0 ? `Still naming ${pending}…` : "");
 }
 
 // ----------------------------------------------------------- the "where" line

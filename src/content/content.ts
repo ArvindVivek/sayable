@@ -72,7 +72,7 @@ async function start(): Promise<void> {
     cache: new LabelCache(chromeStore(), reply.verdict.promptVersion),
     scan: { checkLayout: true },
     requestLabels: (request) => send<LabelResponse>({ type: "label-request", request }),
-    report: (counts, unnamed) => void send({ type: "labels-applied", counts, unnamed }).catch(() => {}),
+    report: (counts, unnamed, pending) => void send({ type: "labels-applied", counts, unnamed, pending }).catch(() => {}),
     notifyPrivate: (reason) => send<void>({ type: "privacy-signal", reason }),
   });
   await namer.start();

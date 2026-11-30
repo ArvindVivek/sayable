@@ -136,14 +136,16 @@ describe("sticky frame records", () => {
 describe("tab records", () => {
   it("sums counts over frames and remembers the last model source", () => {
     let t = newTab("https://shop.example/cart#top");
-    t = recordCounts(t, 0, { ...emptyCounts(), rule: 3, device: 1 }, 1);
-    t = recordCounts(t, 7, { ...emptyCounts(), cloud: 2 }, 0);
-    t = recordCounts(t, 0, { ...emptyCounts(), rule: 4, device: 1 }, 2);
+    t = recordCounts(t, 0, { ...emptyCounts(), rule: 3, device: 1 }, 1, 5);
+    t = recordCounts(t, 7, { ...emptyCounts(), cloud: 2 }, 0, 3);
+    t = recordCounts(t, 0, { ...emptyCounts(), rule: 4, device: 1 }, 2, 0);
     t = recordResponse(t, { labels: [{ id: "c1", label: "x", confidence: "high", source: "cloud" }] });
     t = recordResponse(t, { labels: [] });
     const s = tabState(t);
     expect(s.counts).toMatchObject({ rule: 4, device: 1, cloud: 2 });
     expect(s.unnamed).toBe(2);
+    // The top frame finished; the subframe is still waiting on 3.
+    expect(s.pending).toBe(3);
     expect(s.lastModelSource).toBe("cloud");
   });
 

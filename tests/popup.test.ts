@@ -35,12 +35,15 @@ const counts = (over: Partial<Record<LabelSource, number>> = {}): Record<LabelSo
   ...over,
 });
 
-function input(over: Partial<Record<LabelSource, number>> = {}, more: Partial<PopupInput> & { unnamed?: number; isPrivate?: boolean; privateReason?: string } = {}): PopupInput {
-  const { unnamed = 0, isPrivate = false, privateReason = "", ...rest } = more;
+function input(
+  over: Partial<Record<LabelSource, number>> = {},
+  more: Partial<PopupInput> & { unnamed?: number; pending?: number; isPrivate?: boolean; privateReason?: string } = {},
+): PopupInput {
+  const { unnamed = 0, pending = 0, isPrivate = false, privateReason = "", ...rest } = more;
   return {
     supported: true,
     failed: false,
-    state: { counts: counts(over), unnamed, isPrivate, privateReason },
+    state: { counts: counts(over), unnamed, pending, isPrivate, privateReason },
     site: DEFAULT_SITE_SETTINGS,
     settings: DEFAULT_GLOBAL_SETTINGS,
     ...rest,
@@ -78,6 +81,25 @@ describe("the status sentence", () => {
     expect(v.kind).toBe("clear");
     expect(v.text).toBe("Every button and link on this page already has a name.");
     expect(v.parts).toEqual([v.text]);
+  });
+
+  it("never says the page is all named while controls are still being named", () => {
+    const v = statusView(input({}, { pending: 3 }));
+    expect(v.kind).toBe("working");
+    expect(v.text).toBe("3 controls being named…");
+    expect(v.parts).toEqual([3, " controls being named…"]);
+    expect(v.detail).toBe("");
+    expect(statusView(input({}, { pending: 1 })).text).toBe("1 control being named…");
+    // Pending wins over "still have no name" too: those are not final yet.
+    expect(statusView(input({}, { pending: 2, unnamed: 1 })).kind).toBe("working");
+  });
+
+  it("keeps the named sentence and adds a quiet line while more are being named", () => {
+    const v = statusView(input({ rule: 4 }, { pending: 2, unnamed: 1 }));
+    expect(v.kind).toBe("named");
+    expect(v.text).toBe("4 controls named on this page. 1 still has no name.");
+    expect(v.detail).toBe("Still naming 2…");
+    expect(statusView(input({ rule: 4 })).detail).toBe("");
   });
 
   it("says how many have no name when none could be named", () => {
@@ -129,7 +151,9 @@ describe("the status sentence", () => {
     const broken = { rule: 2, device: -3, cloud: Number.NaN } as Record<LabelSource, number>;
     expect(totalNamed(broken)).toBe(2);
     expect(totalNamed(undefined)).toBe(0);
-    expect(statusView({ ...input(), state: { counts: broken, unnamed: -1, isPrivate: false, privateReason: "" } }).text).toBe("2 controls named on this page.");
+    expect(statusView({ ...input(), state: { counts: broken, unnamed: -1, pending: -2, isPrivate: false, privateReason: "" } }).text).toBe(
+      "2 controls named on this page.",
+    );
   });
 
   it("never says device, local or a vendor name", () => {

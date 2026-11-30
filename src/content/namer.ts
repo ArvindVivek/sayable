@@ -27,7 +27,8 @@ export interface NamerDeps {
   cache: LabelCache;
   scan: ScanOptions;
   requestLabels: (req: LabelRequest) => Promise<LabelResponse>;
-  report: (counts: Record<LabelSource, number>, unnamed: number) => void;
+  /** `pending`: controls taken for naming that have no answer yet (the model is still working on them). */
+  report: (counts: Record<LabelSource, number>, unnamed: number, pending: number) => void;
   /**
    * Called once, the first time a private signal shows up after load. No label request is sent
    * until it settles, so the service worker always hears about it first.
@@ -50,6 +51,8 @@ const emptyCounts = (): Record<LabelSource, number> => ({ rule: 0, device: 0, cl
 export class Namer {
   readonly counts = emptyCounts();
   unnamed = 0;
+  /** Controls in the current batch that are neither named nor given up on yet. */
+  inFlight = 0;
   private readonly handled = new WeakSet<Element>();
   private readonly signatures = new WeakMap<Element, string>();
   private pending = new Set<Element>();
@@ -106,11 +109,17 @@ export class Namer {
       const found = findUnnamed(root, this.deps.scan).filter((el) => !this.handled.has(el));
       const batch = found.slice(0, MAX_PER_PASS);
       batch.forEach((el) => this.handled.add(el));
+      this.inFlight = batch.length;
       await this.nameAll(batch);
-      this.deps.report({ ...this.counts }, this.unnamed);
+      this.inFlight = 0;
+      this.sendReport();
       if (found.length > MAX_PER_PASS) this.schedule(root);
     });
     return this.running;
+  }
+
+  private sendReport(): void {
+    this.deps.report({ ...this.counts }, this.unnamed, this.inFlight);
   }
 
   private async signatureFor(el: Element): Promise<string> {
@@ -148,6 +157,10 @@ export class Namer {
       }
       forModel.push({ el, sig });
     });
+    this.inFlight = forModel.length;
+    // The model can take many seconds, so the popup hears about the cache and rule names (and what is
+    // still being worked on) now, not after the last answer.
+    if (forModel.length > 0) this.sendReport();
 
     const size = Math.max(1, Math.min(8, this.verdict.batchSize));
     for (let i = 0; i < forModel.length; i += size) {
@@ -195,6 +208,7 @@ export class Namer {
       } else {
         this.unnamed++;
       }
+      if (this.inFlight > 0) this.inFlight--;
     });
   }
 
@@ -205,7 +219,7 @@ export class Namer {
     removeName(el);
     this.apply(el, label, "user");
     await this.deps.cache.setUserName(sig, label, this.deps.host);
-    this.deps.report({ ...this.counts }, this.unnamed);
+    this.sendReport();
     return true;
   }
 

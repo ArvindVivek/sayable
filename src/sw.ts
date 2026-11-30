@@ -321,7 +321,7 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
     case "labels-applied": {
       const tab = sender.tab;
       if (tab?.id === undefined) return false;
-      return reply(updateTab(tab.id, tab.url, (t) => recordCounts(t, sender.frameId ?? 0, msg.counts, msg.unnamed)));
+      return reply(updateTab(tab.id, tab.url, (t) => recordCounts(t, sender.frameId ?? 0, msg.counts, msg.unnamed, msg.pending)));
     }
     case "privacy-signal":
       return reply(onPrivacySignal(msg, sender));

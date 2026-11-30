@@ -114,6 +114,8 @@ export interface TabState {
   counts: Record<LabelSource, number>;
   /** "No name found" controls: still low or empty after the last allowed step. */
   unnamed: number;
+  /** Controls Sayable is still working on (waiting for the model), so the popup never says "all named" too early. */
+  pending: number;
   /** Source of the most recent model answer, for the routing badge. */
   lastModelSource: "device" | "cloud" | "none";
   deviceStatus: DeviceStatus;
@@ -173,7 +175,7 @@ export type Message =
   /** A private signal (for example a password field) appeared after load. The frame stays private until it navigates. */
   | { type: "privacy-signal"; reason: string }
   | { type: "label-request"; request: LabelRequest }
-  | { type: "labels-applied"; counts: Record<LabelSource, number>; unnamed: number }
+  | { type: "labels-applied"; counts: Record<LabelSource, number>; unnamed: number; pending: number }
   /** `screenshot` is a captureVisibleTab data URL; the offscreen document crops each control's `rect` from it. */
   /**
    * `enforcedBy` says the service worker applied its own privacy record to `request`. The offscreen
