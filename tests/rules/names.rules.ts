@@ -38,13 +38,13 @@ function dbAs(uid: string | null): Firestore {
 }
 
 const id = (n: number) => n.toString(16).padStart(64, "0");
-const good = (uid: string, name = "Add to bag") => ({
+/** A well-formed new name. No writer uid: the doc is readable by anyone signed in. */
+const good = (name = "Add to bag") => ({
   name,
   step: "cloud",
   right: 0,
   wrong: 0,
   createdAt: serverTimestamp(),
-  uid,
 });
 
 /** One vote: the +1 and the user's vote doc in one batch, as src/offscreen/shared-store.ts writes it. */
@@ -72,17 +72,17 @@ afterAll(async () => {
 
 describe("names: create", () => {
   it("lets a signed-in user create a well-formed name", async () => {
-    await expect(setDoc(doc(alice, "names", id(1)), good("alice"))).resolves.toBeUndefined();
+    await expect(setDoc(doc(alice, "names", id(1)), good())).resolves.toBeUndefined();
     await expect(getDoc(doc(bob, "names", id(1)))).resolves.toBeTruthy();
   });
 
   it("refuses anyone not signed in, to read or write", async () => {
-    await expect(setDoc(doc(nobody, "names", id(2)), good("x"))).rejects.toThrow(DENIED);
+    await expect(setDoc(doc(nobody, "names", id(2)), good())).rejects.toThrow(DENIED);
     await expect(getDoc(doc(nobody, "names", id(1)))).rejects.toThrow(DENIED);
   });
 
   it("refuses a doc id that is not a sha256 hex string", async () => {
-    await expect(setDoc(doc(alice, "names", "not-a-hash"), good("alice"))).rejects.toThrow(DENIED);
+    await expect(setDoc(doc(alice, "names", "not-a-hash"), good())).rejects.toThrow(DENIED);
     await expect(getDoc(doc(alice, "names", "not-a-hash"))).rejects.toThrow(DENIED);
   });
 
@@ -98,22 +98,22 @@ describe("names: create", () => {
     ["right not 0", { right: 5 }],
     ["wrong not 0", { wrong: 1 }],
     ["a float counter", { right: 0.5 }],
-    ["someone else's uid", { uid: "bob" }],
+    ["a writer uid, even the caller's own", { uid: "alice" }],
     ["a client-chosen time", { createdAt: Timestamp.fromMillis(0) }],
     ["an extra field", { note: "hi" }],
   ])("refuses %s", async (_what, patch) => {
-    await expect(setDoc(doc(alice, "names", id(3)), { ...good("alice"), ...patch })).rejects.toThrow(DENIED);
+    await expect(setDoc(doc(alice, "names", id(3)), { ...good(), ...patch })).rejects.toThrow(DENIED);
   });
 
   it("refuses a missing field", async () => {
-    const noStep: Partial<ReturnType<typeof good>> = good("alice");
+    const noStep: Partial<ReturnType<typeof good>> = good();
     delete noStep.step;
     await expect(setDoc(doc(alice, "names", id(4)), noStep)).rejects.toThrow(DENIED);
   });
 
   it("is create-only: a second write over an existing name is refused", async () => {
-    await expect(setDoc(doc(bob, "names", id(1)), good("bob", "Remove from bag"))).rejects.toThrow(DENIED);
-    await expect(setDoc(doc(alice, "names", id(1)), good("alice", "Remove from bag"))).rejects.toThrow(DENIED);
+    await expect(setDoc(doc(bob, "names", id(1)), good("Remove from bag"))).rejects.toThrow(DENIED);
+    await expect(setDoc(doc(alice, "names", id(1)), good("Remove from bag"))).rejects.toThrow(DENIED);
   });
 
   it("never allows a delete, even by the writer", async () => {

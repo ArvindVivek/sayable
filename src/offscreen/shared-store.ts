@@ -54,9 +54,10 @@ export function firestoreStore(app: FirebaseApp, signIn: () => Promise<string>):
     },
 
     async create(id: string, name: string, step: SharedStep) {
-      const { db, uid } = await ready();
+      const { db } = await ready();
       // On a doc that already exists this is an update, which the rules refuse: names are create-only.
-      await setDoc(doc(db, "names", id), { name, step, right: 0, wrong: 0, createdAt: serverTimestamp(), uid });
+      // No uid: the doc is readable by anyone signed in, so it never says who wrote it.
+      await setDoc(doc(db, "names", id), { name, step, right: 0, wrong: 0, createdAt: serverTimestamp() });
     },
 
     async vote(id: string, field: VoteField) {

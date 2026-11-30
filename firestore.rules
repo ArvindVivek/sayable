@@ -10,9 +10,10 @@ rules_version = '2';
 //     right     int, starts at 0, only ever +1
 //     wrong     int, starts at 0, only ever +1
 //     createdAt timestamp, the server time of the create
-//     uid       the writer's anonymous-auth uid
+//     (No writer uid: anyone signed in can read a name doc, so it must not say who wrote it.)
 //   names/{id}/votes/{uid_field}
 //     One doc per user per counter, so each user can add at most one "right" and one "wrong" to a name.
+//     Never readable, so who voted stays private.
 //     id        request.auth.uid + "_" + ("right" | "wrong")
 //     uid       request.auth.uid
 //     field     "right" | "wrong"
@@ -52,14 +53,13 @@ service cloud.firestore {
     }
 
     function isValidNewName(d) {
-      return d.keys().hasAll(['name', 'step', 'right', 'wrong', 'createdAt', 'uid'])
-        && d.keys().hasOnly(['name', 'step', 'right', 'wrong', 'createdAt', 'uid'])
+      return d.keys().hasAll(['name', 'step', 'right', 'wrong', 'createdAt'])
+        && d.keys().hasOnly(['name', 'step', 'right', 'wrong', 'createdAt'])
         && isPlainName(d.name)
         && d.step in ['nano', 'cloud']
         && d.right is int && d.right == 0
         && d.wrong is int && d.wrong == 0
-        && d.createdAt is timestamp && d.createdAt == request.time
-        && d.uid is string && d.uid == request.auth.uid;
+        && d.createdAt is timestamp && d.createdAt == request.time;
     }
 
     // Exactly one counter goes up by exactly 1, every other field stays as it was, and this user's vote

@@ -43,19 +43,19 @@ const vote = (f) => {
 };
 
 console.log(`signed in anonymously as ${user.uid.slice(0, 6)}…, test doc ${id.slice(0, 12)}…`);
-await check("create a well-formed name", () => setDoc(ref, { name: "Add to bag", step: "cloud", right: 0, wrong: 0, createdAt: serverTimestamp(), uid: user.uid }), true);
+await check("create a well-formed name", () => setDoc(ref, { name: "Add to bag", step: "cloud", right: 0, wrong: 0, createdAt: serverTimestamp() }), true);
 await check("read it back", async () => {
   const d = (await getDoc(ref)).data();
-  if (d?.name !== "Add to bag" || d.right !== 0 || d.wrong !== 0 || d.uid !== user.uid) throw new Error(`unexpected ${JSON.stringify(d)}`);
+  if (d?.name !== "Add to bag" || d.right !== 0 || d.wrong !== 0 || "uid" in d) throw new Error(`unexpected ${JSON.stringify(d)}`);
 }, true);
 await check("vote right once", () => vote("right"), true);
 await check("counter reads 1 after the vote", async () => {
   if ((await getDoc(ref)).data()?.right !== 1) throw new Error("right is not 1");
 }, true);
 await check("refuse a second right vote", () => vote("right"), false);
-await check("refuse overwriting the name", () => setDoc(ref, { name: "Buy now", step: "cloud", right: 0, wrong: 0, createdAt: serverTimestamp(), uid: user.uid }), false);
+await check("refuse overwriting the name", () => setDoc(ref, { name: "Buy now", step: "cloud", right: 0, wrong: 0, createdAt: serverTimestamp() }), false);
 const id2 = createHash("sha256").update(`live-check|${randomUUID()}`).digest("hex");
-await check("refuse an HTML name", () => setDoc(doc(db, "names", id2), { name: "<b>x</b>", step: "cloud", right: 0, wrong: 0, createdAt: serverTimestamp(), uid: user.uid }), false);
+await check("refuse an HTML name", () => setDoc(doc(db, "names", id2), { name: "<b>x</b>", step: "cloud", right: 0, wrong: 0, createdAt: serverTimestamp() }), false);
 await check("refuse listing the collection", () => getDocs(collection(db, "names")), false);
 
 const passed = results.filter(Boolean).length;
