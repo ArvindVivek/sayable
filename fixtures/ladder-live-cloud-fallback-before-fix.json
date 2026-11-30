@@ -1,0 +1,367 @@
+{
+  "synthetic": false,
+  "scenario": "cloud-fallback",
+  "note": "Recorded by scripts/eval-ladder.mjs on 2026-11-30: the dev build loaded into branded Chrome 158.0.8127.37 (new empty profile, no on-device model) on https://sayable-hybrid.web.app. 'step' comes from the data-bn mark on the control; 'msFromLoad' is the time from navigation to the name. Device names pass the ON_DEVICE inferenceSource tripwire in src/offscreen/ai.ts before they are returned; cloud names carry the inferenceSource in cloudLog.",
+  "chrome": "158.0.8127.37",
+  "host": "https://sayable-hybrid.web.app",
+  "availability": "no answer in 10 s",
+  "summary": {
+    "acceptable": 25,
+    "confidentWrong": 0,
+    "total": 30,
+    "steps": {
+      "unnamed": {
+        "count": 5,
+        "medianMsFromLoad": null
+      },
+      "2 rules": {
+        "count": 25,
+        "medianMsFromLoad": 413
+      }
+    },
+    "privatePageVertexRequests": 0,
+    "cloudGenerateRequests": 0,
+    "medianCloudRequestMs": null,
+    "inferenceSources": []
+  },
+  "pages": [
+    {
+      "page": "bank.html",
+      "private": true,
+      "tabRecord": {
+        "frames": {},
+        "host": "sayable-hybrid.web.app",
+        "lastModelSource": "none",
+        "privacy": {
+          "isPrivate": true,
+          "reason": "This page has a password field."
+        },
+        "url": "https://sayable-hybrid.web.app/bank.html"
+      },
+      "controls": [
+        {
+          "id": "b1",
+          "expected": "Download statement",
+          "label": null,
+          "source": null,
+          "step": "unnamed",
+          "msFromLoad": null,
+          "score": 0
+        },
+        {
+          "id": "b2",
+          "expected": "Print",
+          "label": "Print",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 413,
+          "score": 2
+        },
+        {
+          "id": "b3",
+          "expected": "Filter",
+          "label": "Filter",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 413,
+          "score": 2
+        },
+        {
+          "id": "b4",
+          "expected": "Search",
+          "label": "Search",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 413,
+          "score": 2
+        },
+        {
+          "id": "b5",
+          "expected": "Settings",
+          "label": "Settings",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 413,
+          "score": 2
+        },
+        {
+          "id": "b6",
+          "expected": "Sign out",
+          "label": "Sign out",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 413,
+          "score": 2
+        },
+        {
+          "id": "b7",
+          "expected": "Download October 2026 statement",
+          "label": "Statement 2026-10 PDF",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 413,
+          "score": 1
+        },
+        {
+          "id": "b8",
+          "expected": "Messages",
+          "label": "Email",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 413,
+          "score": 1
+        },
+        {
+          "id": "b9",
+          "expected": "More options",
+          "label": "More options",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 413,
+          "score": 2
+        },
+        {
+          "id": "b10",
+          "expected": "More options",
+          "label": "More options",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 413,
+          "score": 2
+        },
+        {
+          "id": "b11",
+          "expected": "More options",
+          "label": "More options",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 413,
+          "score": 2
+        }
+      ],
+      "vertexRequests": [],
+      "screenshot": "docs/screenshots/ladder-cloud-fallback-bank.png"
+    },
+    {
+      "page": "shop.html",
+      "private": false,
+      "tabRecord": {
+        "frames": {},
+        "host": "sayable-hybrid.web.app",
+        "lastModelSource": "none",
+        "privacy": {
+          "isPrivate": false,
+          "reason": ""
+        },
+        "url": "https://sayable-hybrid.web.app/shop.html"
+      },
+      "controls": [
+        {
+          "id": "s1",
+          "expected": "Cart",
+          "label": "Cart",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 305,
+          "score": 2
+        },
+        {
+          "id": "s2",
+          "expected": "Add to wishlist",
+          "label": null,
+          "source": null,
+          "step": "unnamed",
+          "msFromLoad": null,
+          "score": 0
+        },
+        {
+          "id": "s3",
+          "expected": "Search",
+          "label": "Search",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 305,
+          "score": 2
+        },
+        {
+          "id": "s4",
+          "expected": "Add to bag",
+          "label": null,
+          "source": null,
+          "step": "unnamed",
+          "msFromLoad": null,
+          "score": 0
+        },
+        {
+          "id": "s5",
+          "expected": "Previous photo",
+          "label": null,
+          "source": null,
+          "step": "unnamed",
+          "msFromLoad": null,
+          "score": 0
+        },
+        {
+          "id": "s6",
+          "expected": "Next photo",
+          "label": null,
+          "source": null,
+          "step": "unnamed",
+          "msFromLoad": null,
+          "score": 0
+        },
+        {
+          "id": "s7",
+          "expected": "Account",
+          "label": "Account",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 305,
+          "score": 2
+        },
+        {
+          "id": "s8",
+          "expected": "Share on X",
+          "label": "Share on X",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 305,
+          "score": 2
+        },
+        {
+          "id": "s9",
+          "expected": "Menu",
+          "label": "Menu",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 305,
+          "score": 2
+        },
+        {
+          "id": "s10",
+          "expected": "Close",
+          "label": "Close",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 305,
+          "score": 2
+        }
+      ],
+      "vertexRequests": [],
+      "screenshot": "docs/screenshots/ladder-cloud-fallback-shop.png"
+    },
+    {
+      "page": "form.html",
+      "private": false,
+      "tabRecord": {
+        "frames": {
+          "0": {
+            "counts": {
+              "cache": 0,
+              "cloud": 0,
+              "device": 0,
+              "rule": 9,
+              "user": 0
+            },
+            "unnamed": 0
+          }
+        },
+        "host": "sayable-hybrid.web.app",
+        "lastModelSource": "none",
+        "privacy": {
+          "isPrivate": false,
+          "reason": ""
+        },
+        "url": "https://sayable-hybrid.web.app/form.html"
+      },
+      "controls": [
+        {
+          "id": "f1",
+          "expected": "Email",
+          "label": "Email",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 215,
+          "score": 2
+        },
+        {
+          "id": "f2",
+          "expected": "Phone",
+          "label": "Phone",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 215,
+          "score": 2
+        },
+        {
+          "id": "f3",
+          "expected": "Subscribe",
+          "label": "Notifications",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 215,
+          "score": 1
+        },
+        {
+          "id": "f4",
+          "expected": "Search",
+          "label": "Search",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 215,
+          "score": 2
+        },
+        {
+          "id": "f5",
+          "expected": "ZIP code",
+          "label": "Postal code",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 215,
+          "score": 1
+        },
+        {
+          "id": "f6",
+          "expected": "Edit",
+          "label": "Edit",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 2503,
+          "score": 2
+        },
+        {
+          "id": "f7",
+          "expected": "Copy",
+          "label": "Copy",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 2503,
+          "score": 2
+        },
+        {
+          "id": "f8",
+          "expected": "Delete",
+          "label": "Delete",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 2503,
+          "score": 2
+        },
+        {
+          "id": "f9",
+          "expected": "Birthday",
+          "label": "Birthday",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 215,
+          "score": 2
+        }
+      ],
+      "vertexRequests": [],
+      "screenshot": "docs/screenshots/ladder-cloud-fallback-form.png"
+    }
+  ],
+  "offscreenConsole": [],
+  "remoteConfig": null,
+  "cloudLog": []
+}
