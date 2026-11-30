@@ -16,6 +16,7 @@ import {
 } from "../shared/contracts";
 import { isOurs } from "./inject";
 import { Namer } from "./namer";
+import { serveNames } from "./names";
 import { clearTags, drawTags } from "./tags";
 
 interface ReportReply {
@@ -43,7 +44,8 @@ function syncTags(): void {
   clearTags();
   if (!settings.showTags || !namer || window !== window.top) return;
   drawTags(document);
-  // Redraw on a slow timer so tags follow scrolling and layout changes without a scroll listener per control.
+  // The tags redraw themselves on scroll, resize and new names. This slow timer is the safety net for
+  // layout changes nothing reports, like a menu that slides open over a named control.
   tagTimer = setInterval(() => drawTags(document), 1000);
 }
 
@@ -57,7 +59,8 @@ async function start(): Promise<void> {
     return;
   }
   settings = reply.settings;
-  if (!reply.site.enabled) return;
+  // Off for every site (the options page) or off for this site (the popup): nothing is named.
+  if (settings.enabled === false || !reply.site.enabled) return;
 
   const isTop = window === window.top;
   namer = new Namer(document, {
@@ -97,8 +100,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
   const global = changes[SETTINGS_KEY];
   if (global) {
+    const wasOn = settings.enabled !== false;
     settings = { ...DEFAULT_GLOBAL_SETTINGS, ...(global.newValue as Partial<GlobalSettings> | undefined) };
-    syncTags();
+    const isOn = settings.enabled !== false;
+    // The switch for every site: off removes every name right away, on names the page again.
+    if (wasOn && !isOn) stop();
+    else if (!wasOn && isOn && !namer) void start();
+    else syncTags();
   }
 });
 
@@ -109,12 +117,14 @@ chrome.runtime.onMessage.addListener((msg: Message) => {
   const current = el.getAttribute("aria-label") ?? "";
   const ours = isOurs(el);
   const ask = ours
-    ? "Name this control. Your name always wins and is kept on this device. Clear the box to remove Sayable's name for good."
-    : "Name this control. Your name always wins and is kept on this device.";
+    ? "Name this control. Your name stays on this computer and always wins. Clear the box to remove Sayable's name."
+    : "Name this control. Your name stays on this computer and always wins.";
   const label = window.prompt(ask, current);
   if (label === null) return; // Cancel
   if (label.trim()) void namer.rename(el, label.trim().slice(0, 40));
   else if (ours) void namer.markWrong(el);
 });
 
+// The popup's list of names. Only the top frame answers, so the popup gets exactly one reply.
+if (window === window.top) serveNames(document, location.origin);
 void start();
