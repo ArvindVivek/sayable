@@ -15,11 +15,11 @@ export const REASONS = {
   password: "This page has a password field.",
   payment: "This page asks for card or sign-in codes.",
   scheme: "This is not a normal web page.",
-  local: "This is a local or internal address.",
+  local: "This address is on this computer or a private network.",
   host: "This site is on the private list (banking, health, mail, or government).",
-  user: "You chose to keep this site on your device.",
+  user: "You chose to keep this site on this computer.",
   incognito: "This is an incognito window.",
-  unknown: "Sayable could not check this page, so it stays on your device.",
+  unknown: "Sayable could not check this page, so it stays on this computer.",
 } as const;
 
 /** Rule 1 for one element: a password field, or an autocomplete token for passwords, cards, or one-time codes. */
