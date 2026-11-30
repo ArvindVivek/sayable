@@ -204,7 +204,7 @@ export class Namer {
     const sig = await this.signatureFor(el);
     removeName(el);
     this.apply(el, label, "user");
-    await this.deps.cache.setUserName(sig, label);
+    await this.deps.cache.setUserName(sig, label, this.deps.host);
     this.deps.report({ ...this.counts }, this.unnamed);
     return true;
   }

@@ -13,6 +13,11 @@ export interface CacheEntry {
   promptVersion: string;
   /** The user marked this name wrong: never name this control again. */
   wrong?: boolean;
+  /**
+   * The site a name the user typed belongs to, for the options page's "Names you typed". Local only: it lives
+   * in chrome.storage.local and is never sent anywhere (the shared cache writes only name, step and counts).
+   */
+  host?: string;
 }
 
 /** The subset of chrome.storage.local the cache needs, so tests can pass a Map-backed fake. */
@@ -86,8 +91,8 @@ export class LabelCache {
   }
 
   /** The user's own name always wins and never expires. */
-  setUserName(signature: string, label: string): Promise<void> {
-    return this.put(signature, { label, confidence: "high", source: "user" });
+  setUserName(signature: string, label: string, host?: string): Promise<void> {
+    return this.put(signature, host ? { label, confidence: "high", source: "user", host } : { label, confidence: "high", source: "user" });
   }
 
   /** "Wrong": remove the name and never suggest one for this control again. */

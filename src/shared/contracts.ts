@@ -132,6 +132,8 @@ export const siteKey = (host: string): string => `site:${host}`;
 
 /** Settings for every site, stored in chrome.storage.local under `settings`. */
 export interface GlobalSettings {
+  /** "Name controls on every site". Missing means on (settings saved before this switch existed). */
+  enabled?: boolean;
   /** "Ask Google's cloud for hard ones on public pages". On by default and explained on first run. */
   cloudAllowed: boolean;
   /** "Show names on screen" tags for voice-control users. */
@@ -139,7 +141,7 @@ export interface GlobalSettings {
   /** Put "suggested" into the name itself instead of the description. */
   suggestedInName: boolean;
 }
-export const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = { cloudAllowed: true, showTags: false, suggestedInName: false };
+export const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = { enabled: true, cloudAllowed: true, showTags: false, suggestedInName: false };
 export const SETTINGS_KEY = "settings";
 export const CLOUD_LOG_KEY = "cloudLog";
 export const RC_KEY = "remoteConfig";
