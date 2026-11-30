@@ -1,47 +1,27 @@
-/* Shared look for the demo pages. Icon fonts are not loaded (no network), so each icon class
-   draws a plain Unicode glyph instead. Material ligature text is hidden the way the real font hides it. */
-* { box-sizing: border-box; }
-body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #f6f7f9; }
-.demo-banner { margin: 0; padding: 8px 16px; background: #fff3c4; color: #4a3600; font-weight: 600; text-align: center; }
-.bar { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: #12355b; color: #fff; }
-.brand { flex: 1; font-size: 18px; }
-.links { display: flex; gap: 8px; }
-.icon-link, .menu-toggle { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; color: inherit; background: transparent; border: 0; cursor: pointer; }
-.page { max-width: 760px; margin: 0 auto; padding: 20px; }
-.toolbar { display: flex; gap: 8px; margin: 12px 0 20px; }
-.tool, .row-menu { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 1px solid #c9ced6; border-radius: 8px; background: #fff; color: #12355b; cursor: pointer; }
-.card { display: grid; gap: 10px; background: #fff; border: 1px solid #dde1e6; border-radius: 10px; padding: 16px; margin: 12px 0; }
-.card input { font: inherit; padding: 8px 10px; border: 1px solid #b8bec7; border-radius: 6px; }
-.tx { width: 100%; border-collapse: collapse; background: #fff; }
-.tx td, .tx th { padding: 8px 10px; border-bottom: 1px solid #e3e6ea; text-align: left; }
+/* Shared base for the three demo sites. Each site's own look lives in demo/bank.css, demo/shop.css
+   and demo/form.css. The icon fonts these pages name are not loaded (no network), so each icon class
+   draws a local SVG as a mask filled with the current text color; demo/icons.css sets --icon for each
+   class. The content is always an empty string: generated text would become part of a control's
+   name, and these controls must stay unnamed. */
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; }
+button, input { font: inherit; }
+svg { display: block; }
 
-i[class*="fa-"]::before, .bi::before { font-style: normal; font-size: 18px; }
-.fa-print::before { content: "\2399"; }
-.fa-gear::before { content: "\2699"; }
-.fa-envelope::before { content: "\2709"; }
-.fa-bell::before { content: "\266A"; }
-.fa-pencil::before { content: "\270E"; }
-.fa-copy::before { content: "\2398"; }
-.fa-trash::before { content: "\2716"; }
-.fa-x-twitter::before { content: "X"; font-weight: 800; }
-.bi-search::before { content: "\2315"; }
+/* One slim line above every site. It uses the system font so it never looks like part of the fake company. */
+.demo-banner { margin: 0; padding: 8px 16px; background: #FFE98A; color: #141414; font: 600 0.875rem/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; }
+@media (max-width: 640px) { .demo-banner { text-align: left; } }
 
-.material-icons, .material-symbols-outlined { font-size: 0; }
-.material-icons::before, .material-symbols-outlined::before { font-size: 20px; font-weight: 700; }
-.material-icons::before { content: "\22EE"; }
-.toolbar .material-icons::before { content: "\2263"; }
-.material-symbols-outlined::before { content: "\2630"; }
+/* Text for screen readers only (the bank table's last column header). Never used on a demo control. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
-.promo { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 6px; background: #1f6f43; color: #fff; }
-.promo-close { display: inline-grid; place-items: center; width: 28px; height: 28px; background: transparent; color: #fff; border: 0; cursor: pointer; }
-.carousel { display: flex; align-items: center; gap: 10px; }
-.slide { flex: 1; height: 200px; display: grid; place-items: center; background: #d8e4d8; border-radius: 10px; color: #2e4a2e; }
-.carousel-prev, .carousel-next { width: 40px; height: 40px; border: 1px solid #c9ced6; border-radius: 50%; cursor: pointer; background: #fff center / 20px no-repeat; }
-.carousel-prev { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 5l-7 7 7 7' fill='none' stroke='%231a1a1a' stroke-width='2'/%3E%3C/svg%3E"); }
-.carousel-next { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 5l7 7-7 7' fill='none' stroke='%231a1a1a' stroke-width='2'/%3E%3C/svg%3E"); }
-.price { font-size: 22px; font-weight: 700; }
-.buy { display: flex; gap: 10px; }
-.add-bag, .wishlist-btn { display: inline-grid; place-items: center; width: 48px; height: 48px; border: 1px solid #c9ced6; border-radius: 10px; background: #fff; cursor: pointer; }
-.subscribe { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #12355b; color: #fff; }
-.draft { display: flex; align-items: center; gap: 8px; }
-.draft span { flex: 1; }
+i[class*="fa-"], .bi { display: inline-grid; font-style: normal; line-height: 0; }
+i[class*="fa-"]::before, .bi::before, .material-icons::before, .material-symbols-outlined::before {
+  content: ""; display: block; width: 20px; height: 20px; background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+}
+
+/* Material ligature words (filter_list, more_vert, menu) stay in the page, the way the real icon font
+   leaves them. font-size: 0 hides the letters without changing what a screen reader hears. */
+.material-icons, .material-symbols-outlined { display: inline-grid; font-size: 0; line-height: 0; }

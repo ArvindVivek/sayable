@@ -1,0 +1,89 @@
+/* Maple Credit Union: a made-up credit union. Navy and maple red on warm paper, Source Serif 4 for
+   names and headings, Source Sans 3 for everything else. Paths here are relative to demo/. */
+@font-face { font-family: "Source Serif 4"; src: url("fonts/source-serif-4-latin-wght-normal.woff2") format("woff2"); font-weight: 200 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Source Sans 3"; src: url("fonts/source-sans-3-latin-wght-normal.woff2") format("woff2"); font-weight: 200 900; font-style: normal; font-display: swap; }
+
+:root {
+  --page: #F6F4EF;
+  --panel: #FFFFFF;
+  --ink: #1C2430;
+  --navy: #12324F;
+  --maple: #A3341F;
+  --muted: #55606E; /* 5.82 on the page, 6.39 on white: text, and every control border */
+  --line: #DDD8CC; /* hairlines between rows; never the only edge of a control */
+  --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* The page column. 760px leaves room beside the table for the name tags of the row menus. */
+  --column: 760px;
+  --gutter: 24px;
+}
+
+body { background: var(--page); color: var(--ink); font: 400 1.0625rem/1.5 var(--sans); }
+
+/* Header: navy bar, serif name, a maple rule underneath. */
+.bar { display: flex; align-items: center; gap: 16px; padding: 18px max(var(--gutter), calc(50% - var(--column) / 2)); background: var(--navy); color: #FFFFFF; border-bottom: 4px solid var(--maple); }
+.brand { flex: 1; display: flex; align-items: center; gap: 12px; font: 600 1.375rem/1.2 var(--serif); letter-spacing: 0.005em; }
+.brand::before { content: ""; flex: none; width: 32px; height: 32px; background: url("img/maple-mark.svg") center / contain no-repeat; }
+.links { display: flex; gap: 8px; }
+.icon-link { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; color: #FFFFFF; }
+.icon-link:hover { background: rgba(255, 255, 255, 0.14); }
+.icon-link:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 2px; }
+
+/* Account strip: the account name on the left, its tools on the right, on a white band as wide as
+   the window. The band is the grid's first row; border-image paints it past the column's edges. */
+.page { display: grid; grid-template-columns: minmax(0, 1fr); max-width: calc(var(--column) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter) 88px; }
+.page > * { grid-column: 1 / -1; }
+.page::before { content: ""; grid-area: 1 / 1 / 3 / -1; background: var(--panel); border-image: linear-gradient(to top, var(--line) 0 1px, var(--panel) 1px) fill 0 / 0 / 0 100vw; }
+.page > h1 { grid-area: 1 / 1; margin: 0; padding: 32px 0 0; font: 600 clamp(1.625rem, 1.2rem + 1.9vw, 2rem)/1.15 var(--serif); letter-spacing: -0.01em; }
+/* 44px above the tools is the slot a name tag needs. */
+.toolbar { grid-area: 2 / 1; display: flex; flex-wrap: wrap; gap: 8px; padding: 44px 0 28px; }
+
+.tool, .row-menu { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--muted); border-radius: 8px; background: var(--panel); color: var(--navy); cursor: pointer; }
+.tool:hover, .row-menu:hover { background: #EDF1F5; }
+.tool:focus-visible, .row-menu:focus-visible, .card input:focus-visible, .card button:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+
+h2 { margin: 44px 0 14px; font: 600 1.375rem/1.25 var(--serif); }
+
+/* Transactions: hairlines, no stripes, dates muted, amounts right-aligned in tabular numerals. */
+.tx { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.tx th, .tx td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.tx th:first-child, .tx td:first-child { padding-left: 16px; }
+.tx th:last-child, .tx td:last-child { width: 1%; padding-right: 12px; }
+.tx tbody tr:last-child td { border-bottom: 0; }
+.tx th { background: #FAF8F4; color: var(--muted); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.tx th:first-child { border-top-left-radius: 11px; }
+.tx th:last-child { border-top-right-radius: 11px; }
+.tx td:first-child { color: var(--muted); white-space: nowrap; }
+.tx th:nth-child(3), .tx td:nth-child(3) { text-align: right; white-space: nowrap; }
+.tx td:nth-child(3) { font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+
+/* Transfer: a white panel, the field and the navy button on one line. */
+.card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 12px; margin: 0; padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.card label { grid-column: 1 / -1; font-size: 0.9375rem; font-weight: 600; }
+.card input { width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--muted); border-radius: 8px; background: var(--panel); color: var(--ink); }
+.card button { height: 48px; padding: 0 28px; border: 0; border-radius: 8px; background: var(--navy); color: #FFFFFF; font-weight: 600; cursor: pointer; }
+.card button:hover { background: #1B4369; }
+
+/* Below 900px the demo line above reaches over the two icon links (and wraps on a phone), so the
+   header keeps its own tag slot above them. */
+@media (max-width: 899px) {
+  .bar { padding-top: 44px; padding-bottom: 14px; }
+}
+
+@media (max-width: 719px) {
+  .brand { font-size: 1.1875rem; }
+  .brand::before { width: 28px; height: 28px; }
+  .tx th, .tx td { padding-left: 8px; padding-right: 8px; }
+  .tx th:first-child, .tx td:first-child { padding-left: 12px; }
+  .tx th:last-child, .tx td:last-child { padding-right: 8px; }
+}
+
+@media (min-width: 720px) {
+  .page { grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; }
+  .page::before { grid-area: 1 / 1 / 2 / -1; }
+  .page > h1 { align-self: center; padding: 48px 0 30px; }
+  .toolbar { grid-area: 1 / 2; align-self: center; flex-wrap: nowrap; padding: 48px 0 30px; }
+  .tx th, .tx td { padding: 12px 16px; }
+  .tx th:first-child, .tx td:first-child { padding-left: 20px; }
+  .card { grid-template-columns: minmax(0, 340px) auto; justify-content: start; }
+}

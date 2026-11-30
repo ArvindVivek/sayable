@@ -4,10 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Maple Credit Union (demo)</title>
+    <meta name="theme-color" content="#12324F" />
+    <link rel="icon" href="demo/img/maple-mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="site.css" />
+    <link rel="stylesheet" href="demo/icons.css" />
+    <link rel="stylesheet" href="demo/bank.css" />
   </head>
   <body>
-    <p class="demo-banner">Demo: fake bank, not real. Every control below is missing its name on purpose.</p>
+    <p class="demo-banner" role="region" aria-label="Demo notice">Demo: fake bank, not real. Every control below is missing its name on purpose.</p>
     <header class="bar">
       <strong class="brand">Maple Credit Union</strong>
       <nav class="links">
@@ -37,7 +41,7 @@
 
       <h2>Recent transactions</h2>
       <table class="tx">
-        <thead><tr><th>Date</th><th>Payee</th><th>Amount</th><th></th></tr></thead>
+        <thead><tr><th>Date</th><th>Payee</th><th>Amount</th><th><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
           <tr><td>Oct 28</td><td>Payee: Acme Grocery</td><td>-$54.12</td><td><button id="b9" class="row-menu"><span class="material-icons">more_vert</span></button></td></tr>
           <tr><td>Oct 27</td><td>Payee: City Water</td><td>-$31.00</td><td><button id="b10" class="row-menu"><span class="material-icons">more_vert</span></button></td></tr>
