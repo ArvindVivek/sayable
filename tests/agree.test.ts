@@ -55,6 +55,15 @@ describe("agreement", () => {
     expect(agreement("Add to jacket", "Add jacket", bag, "", "high").confidence).toBe("low");
   });
 
+  it("keeps a page noun as the object of an action on the content itself one level down, not low", () => {
+    // A bank toolbar under a "Statements" heading: the download button really does act on the statement.
+    const toolbar = ctx({ tag: '<button class="tb-1">', heading: "Statements" });
+    expect(agreement("Download statement", "Download statement", toolbar, "", "high").confidence).toBe("medium");
+    expect(agreement("Print statement", "Print statement", toolbar, "", "high").confidence).toBe("medium");
+    // "Save" is both a wishlist and a file action, so it is not treated as acting on the screen.
+    expect(agreement("Save statement", "Save statement", toolbar, "", "high").confidence).toBe("medium");
+  });
+
   it("lowers a page noun beside an object of its own one level, and one more when the other answer does not back it", () => {
     const bag = ctx({ tag: '<button class="add-bag">', iconKey: "img:bag.svg", heading: "Trail Runner 2 Jacket" });
     expect(agreement("Add jacket to bag", "Add jacket to bag", bag, "", "high").confidence).toBe("medium");

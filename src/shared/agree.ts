@@ -32,6 +32,14 @@ for (const [group, words] of Object.entries(ACTION_GROUPS)) {
   for (const w of words) (WORD_GROUPS.get(w) ?? WORD_GROUPS.set(w, new Set()).get(w)!).add(group);
 }
 
+/**
+ * Actions whose object is a thing on the screen, not the page's content: a bag or wishlist to add to, a
+ * photo to step through. A page noun in their place ("Add jacket", "Previous jacket") is Nano guessing.
+ * File, print, share and the rest act on the content itself, so "Download statement" under a "Statements"
+ * heading is a real name.
+ */
+const SCREEN_OBJECT_GROUPS = new Set(["keep", "back", "forward"]);
+
 /** Words that never count as a noun the name introduces. */
 const FILLER = new Set(["to", "the", "a", "an", "of", "this", "that", "for", "in", "on", "from", "my", "your", "and", "item", "page"]);
 
@@ -75,7 +83,8 @@ export interface AgreeVerdict {
  * - No other answer, or the two lead with different actions: low.
  * - The control's own markup names an action and the name's action is not one of them: low.
  * - The name's only object is a noun from the page heading or title that the control's own markup and
- *   nearby text do not mention (a page noun: "Previous jacket" on a photo arrow): low.
+ *   nearby text do not mention (a page noun), and the action is one that acts on something on the screen
+ *   (SCREEN_OBJECT_GROUPS: "Previous jacket" on a photo arrow, "Add jacket" on a wishlist heart): low.
  * - The name brings in a page noun beside an object of its own ("Add jacket to wishlist"): one level down,
  *   and one more when the other answer does not use that noun too.
  */
@@ -98,7 +107,8 @@ export function agreement(main: string, other: string | undefined, c: ControlCon
   // The page noun is all the name says besides its action ("Previous jacket" on a photo arrow, "Add jacket" on
   // a wishlist heart): Nano put the product where the control's own object belongs, so the name is a guess.
   const rest = mainWords.slice(1).filter((w) => !FILLER.has(w));
-  if (introduced.length > 0 && rest.every((w) => introduced.includes(w))) {
+  const actsOnScreen = [...groupsOf(mainWords[0])].every((g) => SCREEN_OBJECT_GROUPS.has(g));
+  if (actsOnScreen && introduced.length > 0 && rest.every((w) => introduced.includes(w))) {
     return { confidence: "low", why: [`page noun "${introduced.join(" ")}" stands in for what the control acts on`] };
   }
   let level = confidence;
