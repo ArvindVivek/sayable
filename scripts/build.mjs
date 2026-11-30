@@ -13,6 +13,7 @@ import { build } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildUi } from "../tools/ui/build-ui.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dev = process.argv.includes("--dev") || process.env.SAYABLE_DEV === "1";
@@ -109,6 +110,8 @@ await Promise.all([
     minify: true,
   }),
 ]);
+// The options page (dist/options.js) and the landing page's script (test-site/assets/site.js).
+await buildUi({ root, dist, common });
 
 cpSync(join(root, "static"), dist, { recursive: true });
 
