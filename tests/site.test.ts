@@ -103,6 +103,20 @@ describe("the landing page hero (test-site/index.html)", () => {
     expect(hero.some((el) => el.hasAttribute("aria-label") || el.hasAttribute("aria-description") || el.hasAttribute("data-bn"))).toBe(false);
   });
 
+  it("puts three install steps and the built-in AI note right under the download button", () => {
+    const doc = page("index.html");
+    const cta = doc.querySelector(".hero-cta")!;
+    expect(cta.querySelector('a[href="sayable.zip"][download]')!.textContent!.trim()).toBe("Download Sayable for Chrome");
+    const steps = Array.from(cta.querySelectorAll("ol.install-steps > li")).map((li) => li.textContent!.trim().replace(/\s+/g, " "));
+    expect(steps).toEqual(["Unzip the file.", "Open chrome://extensions and turn on Developer mode.", 'Click "Load unpacked" and pick the unzipped folder.']);
+    expect(cta.querySelector(".install-note")!.textContent).toBe(
+      "Chrome's built-in AI needs Chrome 138 or newer on a desktop computer with enough memory. Without it, Sayable still uses its rules and the cloud on public pages.",
+    );
+    // One download link and one set of install steps on the page, not two that could disagree.
+    expect(doc.querySelectorAll('a[href="sayable.zip"]').length).toBe(1);
+    expect(doc.querySelectorAll("ol.install-steps").length).toBe(1);
+  });
+
   it("is rules-only, and asks no other site for anything", () => {
     const doc = page("index.html");
     expect(wantsFullEngine(doc, "https:")).toBe(false);

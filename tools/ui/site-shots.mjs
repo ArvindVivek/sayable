@@ -116,6 +116,9 @@ if (mode === "images") {
   await shot("index-1440-on-forced-colors.png", { file: "index.html", width: 1440, height: 900, on: true, forcedColors: "active", reducedMotion: "reduce" });
   await shot("index-1440-fold-on-light.png", { file: "index.html", width: 1440, height: 900, on: true });
   await shot("index-1440-fold-off-dark.png", { file: "index.html", width: 1440, height: 900, scheme: "dark" });
+  await shot("index-1440-install-light.png", { file: "index.html", width: 1440, height: 900, center: ".install" });
+  await shot("index-1440-install-dark.png", { file: "index.html", width: 1440, height: 900, scheme: "dark", center: ".install" });
+  await shot("index-390-install-light.png", { file: "index.html", width: 390, height: 844, center: ".install" });
   await shot("index-1440-fold-on-reduced-motion.png", { file: "index.html", width: 1440, height: 900, on: true, reducedMotion: "reduce" });
   await shot("index-1440-made-light.png", { file: "index.html", width: 1440, height: 900, center: "#made-title + div" });
   await shot("index-1440-sites-dark.png", { file: "index.html", width: 1440, height: 900, scheme: "dark", center: ".sites li:nth-child(2)" });

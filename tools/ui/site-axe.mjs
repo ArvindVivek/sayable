@@ -132,14 +132,14 @@ for (const file of ["bank.html", "shop.html", "form.html"]) {
         const box = el.getBoundingClientRect();
         const ring = style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2;
         const name = (el.getAttribute("aria-labelledby") ? document.getElementById(el.getAttribute("aria-labelledby"))?.textContent : el.textContent)?.trim().replace(/\s+/g, " ");
-        return { html: el.outerHTML.slice(0, 60), label: `${el.tagName.toLowerCase()}${name ? ` "${name}"` : ""}`, ring, inView: box.top >= 0 && box.bottom <= innerHeight && box.width > 0 };
+        return { html: el.outerHTML.slice(0, 60), label: `${el.tagName.toLowerCase()}${name ? ` "${name}"` : ""}`, ring, inView: box.top >= 0 && box.bottom <= innerHeight && box.width > 0, where: `top ${Math.round(box.top)} bottom ${Math.round(box.bottom)} of ${innerHeight}` };
       }),
     );
   }
   console.log(`info Tab order: ${stops.map((s) => s.label).join(" > ")}`);
   check(JSON.stringify(stops.map((s) => s.html)) === JSON.stringify(expected), `index.html: Tab reaches all ${expected.length} controls in page order`);
   check(stops.every((s) => s.ring), `index.html: every stop shows a focus ring${stops.some((s) => !s.ring) ? ` (missing on ${stops.filter((s) => !s.ring).map((s) => s.label).join(", ")})` : ""}`);
-  check(stops.every((s) => s.inView), `index.html: every stop is scrolled into view when focused`);
+  check(stops.every((s) => s.inView), `index.html: every stop is scrolled into view when focused${stops.some((s) => !s.inView) ? ` (not in view: ${stops.filter((s) => !s.inView).map((s) => `${s.label} ${s.where}`).join(", ")})` : ""}`);
 
   const input = page.locator("#sayable-try");
   await input.focus();
@@ -162,6 +162,7 @@ for (const file of ["bank.html", "shop.html", "form.html"]) {
 // color is compared with every pixel that was behind it. The worst pixel must still give 4.5:1.
 const SAMPLES = [
   ".brand", ".top-links a", "h1", ".lede", ".cta-note", ".btn-marker", ".btn-quiet",
+  ".install-title", ".install-steps li > span", ".install-note",
   ".demo-url", ".demo-cap", "#says-title", "#sayable-says li", "#try-label", "#try-hint", ".switch-state", "#sayable-status",
   "#why-title", ".prose p", ".prose a", ".steps li", "code", ".ladder-what span", ".ladder-key", ".ladder-val",
   ".site h3 a", ".site p", ".foot-lead", ".foot .hint", ".foot a",
