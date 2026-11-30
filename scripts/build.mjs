@@ -20,6 +20,7 @@ const judge = !dev && process.argv.includes("--judge");
 // SAYABLE_OUT_DIR (and SAYABLE_JUDGE_ZIP) let the build test write somewhere else.
 const dist = process.env.SAYABLE_OUT_DIR || join(root, judge ? "judge/sayable-judge" : "dist");
 const judgeZip = process.env.SAYABLE_JUDGE_ZIP || join(root, "judge/sayable-judge.zip");
+const tryitOut = process.env.SAYABLE_TRYIT_OUT || join(root, "test-site/tryit.js");
 
 // The real Firebase web config is git-ignored. Without it the build uses the example file,
 // which exports null, and the extension runs rules + on-device only (no cloud step).
@@ -96,6 +97,17 @@ await Promise.all([
   build({ ...common, entryPoints: [join(root, "src/sw.ts")], outfile: join(dist, "sw.js"), format: "esm" }),
   build({ ...common, entryPoints: [join(root, "src/offscreen/offscreen.ts")], outfile: join(dist, "offscreen.js"), format: "esm" }),
   build({ ...common, entryPoints: [join(root, "src/popup/popup.ts")], outfile: join(dist, "popup.js"), format: "esm" }),
+  // Try it, for the hosted demo pages (git-ignored, published with Hosting). It is a web page script, so it is
+  // always built like a release, whatever the mode: no sourcemap and never a debug token, not even in dev.
+  build({
+    ...common,
+    sourcemap: false,
+    define: { __APPCHECK_DEBUG_TOKEN__: JSON.stringify("") },
+    entryPoints: [join(root, "src/tryit/tryit.ts")],
+    outfile: tryitOut,
+    format: "esm",
+    minify: true,
+  }),
 ]);
 
 cpSync(join(root, "static"), dist, { recursive: true });
@@ -118,6 +130,16 @@ if (!dev) {
     process.exit(1);
   }
 }
+{
+  // The Try it bundle is published on the open web: it must never carry any token.
+  const text = readFileSync(tryitOut, "utf8");
+  const leaked = [localToken, judgeToken, explicitToken].some((t) => t && text.includes(t));
+  if (leaked || /FIREBASE_APPCHECK_DEBUG_TOKEN\s*=\s*["'`][^"'`]+/.test(text) || /sourceMappingURL=/.test(text)) {
+    console.error(`Build check failed: ${tryitOut} carries a debug token or a sourcemap link`);
+    process.exit(1);
+  }
+}
+
 if (judge) {
   writeFileSync(join(dist, "README.txt"), judgeReadme());
   rmSync(judgeZip, { force: true });

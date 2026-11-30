@@ -11,3 +11,4 @@ eval/results-*.json
 .firebase/
 judge/
 firestore-debug.log
+test-site/tryit.js

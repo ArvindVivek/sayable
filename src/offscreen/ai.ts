@@ -133,7 +133,7 @@ export function getCloudApp(): FirebaseApp {
  * The extension's App Check: the debug provider, or none in a release build. The hosted Try it page swaps
  * in reCAPTCHA Enterprise with setAppCheckInstaller (src/tryit/tryit.ts).
  */
-function installDebugAppCheck(app: FirebaseApp): void {
+export function installDebugAppCheck(app: FirebaseApp): void {
   const debugToken = typeof __APPCHECK_DEBUG_TOKEN__ === "string" ? __APPCHECK_DEBUG_TOKEN__ : "";
   if (debugToken) {
     // Dev builds only (`npm run build:dev`): the release build inlines "" here and refuses to run with a token.
@@ -226,6 +226,12 @@ async function loadRemoteConfig(): Promise<void> {
   } catch (err) {
     console.warn("[Sayable] Remote Config unavailable, using defaults", err);
   }
+}
+
+/** Loads Remote Config (once) and returns the values. Only for a page already known to be public. */
+export async function loadRemoteConfigValues(): Promise<RemoteConfigValues> {
+  await loadRemoteConfig();
+  return rcValues;
 }
 
 const onDeviceParams = {
