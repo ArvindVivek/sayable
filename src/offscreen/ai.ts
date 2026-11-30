@@ -406,7 +406,7 @@ export async function nameHybrid(req: LabelRequest): Promise<LabelResponse> {
   if (shared.rest.length === 0) return { labels: shared.hits };
   const r = { ...stripped, controls: shared.rest };
   const done = (named: LabelResult[], cloudLog?: LabelResponse["cloudLog"]): LabelResponse => {
-    publishShared(r, rcValues.shared_cache_enabled, store, shared.ids, named.filter((l) => meetsFloor(l, floor)));
+    publishShared(r, rcValues.shared_cache_enabled, store, shared, named.filter((l) => meetsFloor(l, floor)));
     return cloudLog ? { labels: [...shared.hits, ...named], cloudLog } : { labels: [...shared.hits, ...named] };
   };
   let labels: LabelResult[] = [];

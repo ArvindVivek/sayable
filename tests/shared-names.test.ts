@@ -42,6 +42,8 @@ import type { LabelRequest } from "../src/shared/contracts";
 import {
   isPlainName,
   lookupShared,
+  publishable,
+  sameName,
   servable,
   sharedDocId,
   sharingAllowed,
@@ -123,7 +125,7 @@ describe("shared names: validation", () => {
   });
 
   it("rejects any doc with a wrong type, an unknown step, or a bad counter", () => {
-    const ok = { name: "Add to bag", step: "cloud", right: 2, wrong: 1, createdAt: {}, uid: "u" };
+    const ok = { name: "Add to bag", step: "cloud", right: 2, wrong: 1, createdAt: {} };
     expect(validateShared(ok)).toEqual({ name: "Add to bag", step: "cloud", right: 2, wrong: 1 });
     for (const patch of [{ name: "<img src=x>" }, { step: "rule" }, { right: -1 }, { wrong: 1.5 }, { right: "3" }, { wrong: 2e9 }]) {
       expect(validateShared({ ...ok, ...patch })).toBeNull();
@@ -132,10 +134,27 @@ describe("shared names: validation", () => {
     expect(validateShared("Add to bag")).toBeNull();
   });
 
-  it("serves a name only while wrong <= right", () => {
-    expect(servable({ name: "x", step: "nano", right: 0, wrong: 0 })).toBe(true);
-    expect(servable({ name: "x", step: "nano", right: 3, wrong: 3 })).toBe(true);
-    expect(servable({ name: "x", step: "nano", right: 0, wrong: 1 })).toBe(false);
+  it("serves a name only with right >= 2 and wrong * 2 < right", () => {
+    expect(servable({ name: "x", step: "nano", right: 0, wrong: 0 })).toBe(false);
+    expect(servable({ name: "x", step: "nano", right: 1, wrong: 0 })).toBe(false);
+    expect(servable({ name: "x", step: "nano", right: 2, wrong: 0 })).toBe(true);
+    expect(servable({ name: "x", step: "nano", right: 3, wrong: 1 })).toBe(true);
+    expect(servable({ name: "x", step: "nano", right: 4, wrong: 2 })).toBe(false);
+    expect(servable({ name: "x", step: "nano", right: 3, wrong: 3 })).toBe(false);
+  });
+
+  it("compares names after normalizing case, punctuation, and plurals", () => {
+    expect(sameName("Close dialog", "close dialogs.")).toBe(true);
+    expect(sameName("Close dialog", "Close menu")).toBe(false);
+  });
+
+  it("publishes only names whose words are generic or come from the tag, icon key, or heading", () => {
+    const ctx = { id: "c", tag: '<button class="icon-btn">', iconKey: "svg:trash", heading: "Inbox", nearbyText: ["Dana", "See you at 6"], position: "", formContext: "" };
+    expect(publishable("Delete message from Dana", ctx)).toBe(false);
+    expect(publishable("Close dialog", ctx)).toBe(true);
+    expect(publishable("Delete message", ctx)).toBe(true);
+    expect(publishable("Open inbox", ctx)).toBe(true);
+    expect(publishable("Add Trail Runner jacket", { ...ctx, heading: "Trail Runner 2 Jacket" })).toBe(true);
   });
 
   it("shares only names Nano or the cloud gave", () => {
@@ -187,10 +206,10 @@ describe("shared names: never on a private page", () => {
 });
 
 describe("shared names: on a public page", () => {
-  it("serves a valid hit before any model runs, and counts it as kept", async () => {
+  it("serves a hit two people's models agreed on before any model runs, without voting for it", async () => {
     const store = fakeStore({
-      "sig-1": { name: "Add to bag", step: "cloud", right: 1, wrong: 0 },
-      "sig-2": { name: "Save to favorites", step: "nano", right: 0, wrong: 0 },
+      "sig-1": { name: "Add to bag", step: "cloud", right: 2, wrong: 0 },
+      "sig-2": { name: "Save to favorites", step: "nano", right: 3, wrong: 1 },
     });
     setSharedStoreForTests(store);
     const r = await labelBatch(request(false));
@@ -199,12 +218,52 @@ describe("shared names: on a public page", () => {
       { id: "c2", label: "Save to favorites", confidence: "medium", source: "shared" },
     ]);
     expect(sdk.generate).not.toHaveBeenCalled();
-    expect(store.vote.mock.calls.map((c) => c[1])).toEqual(["right", "right"]);
+    expect(store.vote).not.toHaveBeenCalled();
   });
 
-  it("skips a name with more wrong than right, or one that fails validation, and names it as usual", async () => {
+  it("votes right only when this client's own model gives the same name, and never overwrites a doc", async () => {
     const store = fakeStore({
-      "sig-1": { name: "Add to bag", step: "cloud", right: 0, wrong: 1 },
+      "sig-1": { name: "Add to bag", step: "cloud", right: 1, wrong: 0 },
+      "sig-2": { name: "Save to favorites", step: "nano", right: 0, wrong: 0 },
+    });
+    setSharedStoreForTests(store);
+    sdk.generate.mockResolvedValue(cloudAnswer([{ id: "c1", label: "add to bags" }, { id: "c2", label: "Save jacket" }]));
+    const r = await labelBatch(request(false));
+    expect(r.labels.map((l) => l.source)).toEqual(["cloud", "cloud"]);
+    await vi.waitFor(() => expect(store.vote).toHaveBeenCalledTimes(1));
+    expect(store.vote).toHaveBeenCalledWith(await sharedDocId(ORIGIN, "sig-1"), "right");
+    expect(store.create).not.toHaveBeenCalled();
+  });
+
+  it("treats a well-voted name the local check rejects as a miss (a page noun in a generic control)", async () => {
+    const req = request(false);
+    req.pageTitle = "Trail Runner 2 Jacket";
+    req.controls = [{ ...req.controls[0]!, tag: '<button class="arrow">', iconKey: "svg:chevron" }];
+    const store = fakeStore({ "sig-1": { name: "Next jacket", step: "cloud", right: 9, wrong: 0 } });
+    setSharedStoreForTests(store);
+    sdk.generate.mockResolvedValue(cloudAnswer([{ id: "c1", label: "Next photo" }]));
+    const r = await labelBatch(req);
+    expect(r.labels).toEqual([expect.objectContaining({ id: "c1", label: "Next photo", source: "cloud" })]);
+  });
+
+  it("keeps a name with a word from nearby text on the device, and shares a generic one", async () => {
+    const req = request(false);
+    req.controls = [
+      { ...req.controls[0]!, tag: '<button class="icon-btn">', iconKey: "svg:trash", heading: "Inbox", nearbyText: ["Dana", "See you at 6"] },
+      { ...req.controls[1]!, tag: '<button class="icon-btn">', iconKey: "svg:x", heading: "Inbox" },
+    ];
+    const store = fakeStore();
+    setSharedStoreForTests(store);
+    sdk.generate.mockResolvedValue(cloudAnswer([{ id: "c1", label: "Delete message from Dana" }, { id: "c2", label: "Close dialog" }]));
+    await labelBatch(req);
+    await vi.waitFor(() => expect(store.create).toHaveBeenCalledTimes(1));
+    expect(store.create).toHaveBeenCalledWith(await sharedDocId(ORIGIN, "sig-2"), "Close dialog", "cloud");
+    expect(JSON.stringify(store.create.mock.calls)).not.toContain("Dana");
+  });
+
+  it("skips a name with too many wrong votes, or one that fails validation, and names it as usual", async () => {
+    const store = fakeStore({
+      "sig-1": { name: "Add to bag", step: "cloud", right: 4, wrong: 2 },
       "sig-2": { name: "<script>alert(1)</script>", step: "cloud", right: 5, wrong: 0 },
     });
     setSharedStoreForTests(store);
