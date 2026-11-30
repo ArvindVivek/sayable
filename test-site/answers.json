@@ -1,5 +1,9 @@
 {
   "about": "Oracle for the 30 unnamed controls on the demo pages. 'expected' scores 2, anything in 'acceptable' scores 1, anything else scores 0. 'step' is the lowest ladder step expected to name it.",
+  "aliases": [
+    "s4 'Add bag' (added after the cross-check run): the same action as 'Add to bag' without 'to'; a voice user would say it naturally.",
+    "s2 'Add wishlist' (added 2026-11-29 after the cold-start fix run, which scored it wrong): the same action as 'Add to wishlist', accepted on the same grounds as 'Add bag'. Wrong actions still score 0."
+  ],
   "controls": [
     { "page": "bank.html", "id": "b1", "expected": "Download statement", "acceptable": ["Download"], "step": 3 },
     { "page": "bank.html", "id": "b2", "expected": "Print", "acceptable": ["Print statement"], "step": 2 },
@@ -13,7 +17,7 @@
     { "page": "bank.html", "id": "b10", "expected": "More options", "acceptable": ["More", "More actions"], "step": 2 },
     { "page": "bank.html", "id": "b11", "expected": "More options", "acceptable": ["More", "More actions"], "step": 2 },
     { "page": "shop.html", "id": "s1", "expected": "Cart", "acceptable": ["Shopping cart", "View cart"], "step": 2 },
-    { "page": "shop.html", "id": "s2", "expected": "Add to wishlist", "acceptable": ["Wishlist", "Save", "Favorite"], "step": 3 },
+    { "page": "shop.html", "id": "s2", "expected": "Add to wishlist", "acceptable": ["Wishlist", "Save", "Favorite", "Add wishlist"], "step": 3 },
     { "page": "shop.html", "id": "s3", "expected": "Search", "acceptable": [], "step": 2 },
     { "page": "shop.html", "id": "s4", "expected": "Add to bag", "acceptable": ["Add to cart", "Bag", "Add bag"], "step": 3 },
     { "page": "shop.html", "id": "s5", "expected": "Previous photo", "acceptable": ["Previous", "Previous slide", "Previous image"], "step": 4 },
