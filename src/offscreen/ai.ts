@@ -33,6 +33,7 @@ import {
 import { crossCheck } from "../shared/agree";
 import { buildPrompt, meetsFloor, parseLabels, SYSTEM_PROMPT } from "../shared/labels";
 import { hostIsSensitive } from "../rules/privacy";
+import { lookupShared, publishShared, sharedDocId, type SharedNameStore, type VoteField } from "../shared/shared-names";
 
 /** Thrown when a private-page request comes back from anywhere but the device. Never swallowed silently. */
 export class PrivacyBreach extends Error {
@@ -55,12 +56,18 @@ let rcValues: RemoteConfigValues = { ...RC_DEFAULTS };
 let rcLoaded = false;
 let deviceApp: FirebaseApp | null = null;
 let cloudApp: FirebaseApp | null = null;
+let installAppCheck: (app: FirebaseApp) => void = installDebugAppCheck;
+let makeSharedStore: ((cloud: FirebaseApp) => SharedNameStore) | null = null;
+let sharedStore: SharedNameStore | null = null;
 
 /** Test hook: lets tests pretend a Firebase project is set up, with the SDK mocked. */
 export function setFirebaseConfigForTests(c: FirebaseOptions | null): void {
   config = c;
   deviceApp = null;
   cloudApp = null;
+  sharedStore = null;
+  makeSharedStore = null;
+  installAppCheck = installDebugAppCheck;
   rcValues = { ...RC_DEFAULTS };
   rcLoaded = false;
 }
@@ -115,20 +122,59 @@ function getDeviceApp(): FirebaseApp {
   return deviceApp;
 }
 
-function getCloudApp(): FirebaseApp {
+export function getCloudApp(): FirebaseApp {
   if (cloudApp) return cloudApp;
   cloudApp = initializeApp(config!, "sayable-cloud");
+  installAppCheck(cloudApp);
+  return cloudApp;
+}
+
+/**
+ * The extension's App Check: the debug provider, or none in a release build. The hosted Try it page swaps
+ * in reCAPTCHA Enterprise with setAppCheckInstaller (src/tryit/tryit.ts).
+ */
+function installDebugAppCheck(app: FirebaseApp): void {
   const debugToken = typeof __APPCHECK_DEBUG_TOKEN__ === "string" ? __APPCHECK_DEBUG_TOKEN__ : "";
   if (debugToken) {
     // Dev builds only (`npm run build:dev`): the release build inlines "" here and refuses to run with a token.
     // Must be set before initializeAppCheck. reCAPTCHA cannot load in MV3; see docs/design.md for the plan.
     (self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN: string }).FIREBASE_APPCHECK_DEBUG_TOKEN = debugToken;
-    initializeAppCheck(cloudApp, {
+    initializeAppCheck(app, {
       provider: new CustomProvider({ getToken: () => Promise.reject(new Error("debug provider only")) }),
       isTokenAutoRefreshEnabled: true,
     });
   }
-  return cloudApp;
+}
+
+/** Replaces how the cloud app gets App Check. Call before the first model call. */
+export function setAppCheckInstaller(install: (app: FirebaseApp) => void): void {
+  installAppCheck = install;
+}
+
+/**
+ * Turns on the shared name cache (src/shared/shared-names.ts) with a Firestore store built on the cloud
+ * app, made the first time a public page needs it. Without this call the ladder never touches Firestore.
+ */
+export function useSharedStore(make: (cloud: FirebaseApp) => SharedNameStore): void {
+  makeSharedStore = make;
+  sharedStore = null;
+}
+
+/** Test hook: a store with no Firestore behind it. */
+export function setSharedStoreForTests(store: SharedNameStore | null): void {
+  sharedStore = store;
+  makeSharedStore = null;
+}
+
+function getSharedStore(): SharedNameStore | null {
+  if (sharedStore || !makeSharedStore || !config) return sharedStore;
+  try {
+    sharedStore = makeSharedStore(getCloudApp());
+  } catch (err) {
+    console.info("[Sayable] shared names off", err);
+    makeSharedStore = null;
+  }
+  return sharedStore;
 }
 
 /** Longest DNS name, and a cap so a bad config cannot make every host check slow. */
@@ -345,7 +391,18 @@ export async function nameHybrid(req: LabelRequest): Promise<LabelResponse> {
   await loadRemoteConfig();
   if (remotelyPrivate(req)) return nameOnDevice({ ...req, isPrivate: true, cloudAllowed: false });
   if (!cloudPermitted(req)) return nameOnDevice(req);
-  const r = stripImages(req);
+  const stripped = stripImages(req);
+  const floor = rcValues.min_inject_confidence;
+
+  // Before Nano or the cloud: names other people's calls already gave these controls on this site.
+  const store = getSharedStore();
+  const shared = await lookupShared(stripped, rcValues.shared_cache_enabled, store);
+  if (shared.rest.length === 0) return { labels: shared.hits };
+  const r = { ...stripped, controls: shared.rest };
+  const done = (named: LabelResult[], cloudLog?: LabelResponse["cloudLog"]): LabelResponse => {
+    publishShared(r, rcValues.shared_cache_enabled, store, shared.ids, named.filter((l) => meetsFloor(l, floor)));
+    return cloudLog ? { labels: [...shared.hits, ...named], cloudLog } : { labels: [...shared.hits, ...named] };
+  };
   let labels: LabelResult[] = [];
 
   if (await deviceReady()) {
@@ -359,19 +416,40 @@ export async function nameHybrid(req: LabelRequest): Promise<LabelResponse> {
     });
   }
 
-  const floor = rcValues.min_inject_confidence;
   const hard = r.controls.filter((c) => !labels.some((l) => l.id === c.id && meetsFloor(l, floor)));
-  if (hard.length === 0) return { labels };
+  if (hard.length === 0) return done(labels);
 
   const hardReq = { ...r, controls: hard };
   const result = await withTimeout(cloudModel().generateContent(promptParts(hardReq, true)));
   const text = result.response.text();
   const cloudLabels = parseLabels(text, hardReq, "cloud");
   const merged = [...labels.filter((l) => !cloudLabels.some((c) => c.id === l.id && c.label)), ...cloudLabels.filter((c) => c.label)];
-  return {
-    labels: merged,
-    cloudLog: { request: buildPrompt(hardReq, true), response: text, inferenceSource: String(result.response.inferenceSource) },
-  };
+  return done(merged, { request: buildPrompt(hardReq, true), response: text, inferenceSource: String(result.response.inferenceSource) });
+}
+
+/**
+ * One "right" or "wrong" vote in the shared cache, for a public frame the service worker vouched for.
+ * Resolves false when sharing is off, the host is private by Remote Config, or the write fails.
+ */
+export async function voteShared(origin: string, sig: string, field: VoteField): Promise<boolean> {
+  if (!config) return false;
+  await loadRemoteConfig();
+  let host: string;
+  try {
+    host = new URL(origin).hostname;
+  } catch {
+    return false;
+  }
+  if (!rcValues.cloud_enabled || !rcValues.shared_cache_enabled || hostIsSensitive(host, rcValues.extra_private_hosts)) return false;
+  const store = getSharedStore();
+  if (!store) return false;
+  try {
+    await store.vote(await sharedDocId(origin, sig), field);
+    return true;
+  } catch (err) {
+    console.info("[Sayable] shared vote not recorded", err);
+    return false;
+  }
 }
 
 /** Entry point for one batch. The private check happens here first, before anything else runs. */

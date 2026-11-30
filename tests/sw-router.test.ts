@@ -11,6 +11,7 @@ type Listener = (msg: Message, sender: chrome.runtime.MessageSender, sendRespons
 interface Fake {
   listener: Listener;
   offscreen: Array<Extract<Message, { type: "offscreen-label" }>>;
+  votes: Array<Extract<Message, { type: "offscreen-vote" }>>;
   captures: number;
   /** What tabs.query({active}) returns, call by call; the last entry repeats. */
   active: Array<{ id: number; url: string }>;
@@ -36,7 +37,7 @@ function storageArea() {
 }
 
 async function loadSw(): Promise<Fake> {
-  const fake = { offscreen: [], captures: 0, active: [], frames: [] } as unknown as Fake;
+  const fake = { offscreen: [], votes: [], captures: 0, active: [], frames: [] } as unknown as Fake;
   let queryCalls = 0;
   const noop = { addListener: () => {} };
   fake.tabsGet = vi.fn(async (id: number) => ({ id, url: "https://shop.example/" }));
@@ -52,6 +53,10 @@ async function loadSw(): Promise<Fake> {
       getContexts: async () => [{}],
       sendMessage: async (msg: Message) => {
         if (msg.type === "offscreen-label") fake.offscreen.push(msg);
+        if (msg.type === "offscreen-vote") {
+          fake.votes.push(msg);
+          return true;
+        }
         return { labels: [] };
       },
     },
@@ -108,6 +113,30 @@ beforeEach(async () => {
   fake = await loadSw();
   fake.active = [{ id: 7, url: TOP }];
   fake.frames = [{ frameId: 0, url: TOP }];
+});
+
+describe("shared name cache: origin and votes", () => {
+  it("stamps the request with the sender frame's origin, ignoring any origin the page sent", async () => {
+    await report(fake, 0, TOP);
+    await send(fake, { type: "label-request", request: { ...forged(), origin: "https://bank.example" } }, frameSender(0, TOP));
+    expect(fake.offscreen[0]!.request.origin).toBe("https://shop.example");
+  });
+
+  it("forwards a 'Wrong' vote from a public frame with the sender's origin", async () => {
+    await report(fake, 0, TOP);
+    expect(await send(fake, { type: "shared-vote", sig: "abc", field: "wrong" }, frameSender(0, TOP))).toBe(true);
+    expect(fake.votes).toEqual([
+      { type: "offscreen-vote", target: "offscreen", origin: "https://shop.example", sig: "abc", field: "wrong", enforcedBy: "service-worker" },
+    ]);
+  });
+
+  it("sends no vote for a private frame or a frame it has no record of", async () => {
+    expect(await send(fake, { type: "shared-vote", sig: "abc", field: "wrong" }, frameSender(0, TOP))).toBe(false);
+    await report(fake, 0, TOP);
+    await send(fake, { type: "privacy-signal", reason: "pw" }, frameSender(0, TOP));
+    expect(await send(fake, { type: "shared-vote", sig: "abc", field: "wrong" }, frameSender(0, TOP))).toBe(false);
+    expect(fake.votes).toEqual([]);
+  });
 });
 
 describe("per-tab privacy kept by the service worker (stale verdict fix)", () => {

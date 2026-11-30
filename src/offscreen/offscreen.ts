@@ -1,8 +1,20 @@
 // Offscreen document: a hidden extension page where the models run. It crops control images out of
 // the tab screenshot, then hands the batch to the ladder in ai.ts.
 
+import { getAuth, signInAnonymously } from "firebase/auth/web-extension";
 import type { ControlContext, LabelRequest, LabelResponse, Message } from "../shared/contracts";
-import { labelBatch, remoteConfigValues } from "./ai";
+import { labelBatch, remoteConfigValues, useSharedStore, voteShared } from "./ai";
+import { firestoreStore } from "./shared-store";
+
+// The shared name cache signs in anonymously (MV3 needs the web-extension build of Auth). It is only made
+// the first time a public page with the cloud allowed needs it; a private page never reaches it.
+useSharedStore((app) =>
+  firestoreStore(app, async () => {
+    const auth = getAuth(app);
+    await auth.authStateReady(); // Reuse the saved anonymous user, so its one-vote-per-name limit holds.
+    return auth.currentUser?.uid ?? (await signInAnonymously(auth)).user.uid;
+  }),
+);
 
 /** Extra pixels around each control so the model sees the whole icon. */
 const CROP_PAD = 4;
@@ -83,6 +95,11 @@ export function handleMessage(msg: Message, sender: chrome.runtime.MessageSender
   }
   if (msg.type === "offscreen-label") {
     void handleLabel(privacyChecked(msg), msg.screenshot).then(sendResponse);
+    return true;
+  }
+  if (msg.type === "offscreen-vote") {
+    if (msg.enforcedBy !== "service-worker") return false;
+    void voteShared(msg.origin, msg.sig, msg.field).then(sendResponse);
     return true;
   }
   if (msg.type === "offscreen-rc") {

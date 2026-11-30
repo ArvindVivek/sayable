@@ -2,8 +2,11 @@
 
 export type Confidence = "high" | "medium" | "low";
 export type LabelKind = "action" | "link" | "field" | "toggle" | "unknown";
-/** Where a name came from. Shown as a badge and counted per page. */
-export type LabelSource = "rule" | "device" | "cloud" | "cache" | "user";
+/**
+ * Where a name came from. Shown as a badge and counted per page. "shared" is the shared name cache in
+ * Firestore (public pages only): a name another person's Nano or cloud call gave the same control.
+ */
+export type LabelSource = "rule" | "device" | "cloud" | "cache" | "user" | "shared";
 
 /** One name the ladder produced for one control. */
 export interface LabelResult {
@@ -31,6 +34,8 @@ export interface ControlContext {
   pngBase64?: string;
   /** Viewport rectangle in CSS pixels, top frame only, used to crop the PNG. Never sent to a model. */
   rect?: { x: number; y: number; width: number; height: number };
+  /** The control's local cache signature (src/shared/cache.ts). Keys the shared cache; never sent to a model. */
+  sig?: string;
 }
 
 /** A batch of up to `batch_size` controls sent to the offscreen document for steps 3-5. */
@@ -43,6 +48,11 @@ export interface LabelRequest {
   cloudAllowed: boolean;
   /** devicePixelRatio, for cropping at full resolution. */
   dpr?: number;
+  /**
+   * The frame's origin, set by the service worker from the sender's URL (never by the page). Keys the
+   * shared cache on public pages; never sent to a model.
+   */
+  origin?: string;
   controls: ControlContext[];
 }
 
@@ -170,6 +180,9 @@ export type Message =
   | { type: "offscreen-label"; target: "offscreen"; request: LabelRequest; screenshot?: string; enforcedBy?: "service-worker" }
   | { type: "offscreen-rc"; target: "offscreen" }
   | { type: "get-tab-state"; tabId: number }
-  | { type: "rename-focused" };
+  | { type: "rename-focused" }
+  /** "Wrong" on a name in a public frame: one vote in the shared cache. The service worker adds the origin. */
+  | { type: "shared-vote"; sig: string; field: "right" | "wrong" }
+  | { type: "offscreen-vote"; target: "offscreen"; origin: string; sig: string; field: "right" | "wrong"; enforcedBy: "service-worker" };
 
 export const PROMPT_VERSION = RC_DEFAULTS.prompt_version;

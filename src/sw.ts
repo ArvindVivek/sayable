@@ -23,6 +23,8 @@ import {
   appendCloudLog,
   currentRecord,
   enforceRequest,
+  originOf,
+  voteAllowed,
   frameVerdict,
   hostOf,
   markPrivate,
@@ -222,7 +224,12 @@ async function onLabelRequest(msg: Extract<Message, { type: "label-request" }>, 
   const tabId = tab.id;
   const frameId = sender.frameId ?? 0;
   // The request's own privacy flags are never trusted: this frame's record decides.
-  const enforce = async () => enforceRequest(msg.request, (await loadFrame(tabId, frameId, sender.url))?.verdict);
+  // The origin comes from the sender's URL, never from the page, so a frame cannot key another site's names.
+  const origin = originOf(sender.url);
+  const enforce = async () => ({
+    ...enforceRequest(msg.request, (await loadFrame(tabId, frameId, sender.url))?.verdict),
+    origin,
+  });
   let request = await enforce();
   const rc = await rcValues();
   const wantsImages = rc.max_ladder_step >= 4 && frameId === 0 && request.controls.some((c) => c.rect);
@@ -259,6 +266,24 @@ async function onLabelRequest(msg: Extract<Message, { type: "label-request" }>, 
   }
   // The log text stays in the service worker; the page gets only the names.
   return { labels: res.labels, skipped: res.skipped } satisfies LabelResponse;
+}
+
+/** "Wrong" in a public frame: one vote in the shared cache. A private or unknown frame sends nothing. */
+async function onSharedVote(msg: Extract<Message, { type: "shared-vote" }>, sender: chrome.runtime.MessageSender) {
+  const tabId = sender.tab?.id;
+  const origin = originOf(sender.url);
+  if (tabId === undefined || !origin || typeof msg.sig !== "string" || (msg.field !== "right" && msg.field !== "wrong")) return false;
+  const verdict = (await loadFrame(tabId, sender.frameId ?? 0, sender.url))?.verdict;
+  if (!voteAllowed(verdict)) return false;
+  await ensureOffscreen();
+  return chrome.runtime.sendMessage({
+    type: "offscreen-vote",
+    target: "offscreen",
+    origin,
+    sig: msg.sig,
+    field: msg.field,
+    enforcedBy: "service-worker",
+  } satisfies Message);
 }
 
 /** Remote Config is only ever fetched on the public path, so ask the offscreen document what it has. */
@@ -300,6 +325,8 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
     }
     case "privacy-signal":
       return reply(onPrivacySignal(msg, sender));
+    case "shared-vote":
+      return reply(onSharedVote(msg, sender));
     case "get-tab-state":
       // Only the popup may read a tab's state: never a content script, never another extension page.
       if (!isPopupSender(sender) || typeof msg.tabId !== "number") {

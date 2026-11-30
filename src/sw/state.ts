@@ -16,7 +16,7 @@ import {
   type TabState,
 } from "../shared/contracts";
 
-export const emptyCounts = (): Record<LabelSource, number> => ({ rule: 0, device: 0, cloud: 0, cache: 0, user: 0 });
+export const emptyCounts = (): Record<LabelSource, number> => ({ rule: 0, device: 0, cloud: 0, cache: 0, user: 0, shared: 0 });
 
 export function hostOf(url: string | undefined): string {
   try {
@@ -25,6 +25,19 @@ export function hostOf(url: string | undefined): string {
     return "";
   }
 }
+
+/** The origin of a frame URL ("https://shop.example"), or "" for anything that is not http(s). */
+export function originOf(url: string | undefined): string {
+  try {
+    const u = new URL(url ?? "");
+    return u.protocol === "https:" || u.protocol === "http:" ? u.origin : "";
+  } catch {
+    return "";
+  }
+}
+
+/** A shared-cache vote needs a known frame that is public with the cloud allowed. Unknown counts as private. */
+export const voteAllowed = (known: PageVerdict | undefined): boolean => !!known && !known.isPrivate && known.cloudAllowed;
 
 export interface FrameFacts {
   frameUrl: string;

@@ -14,10 +14,21 @@ const mocks = vi.hoisted(() => {
       onMessage: { addListener: (l: unknown) => (state.listener = l) },
     },
   };
-  return { state, labelBatch: vi.fn(async (_req: unknown) => ({ labels: [] })) };
+  return {
+    state,
+    labelBatch: vi.fn(async (_req: unknown) => ({ labels: [] })),
+    voteShared: vi.fn(async (..._a: unknown[]) => true),
+    useSharedStore: vi.fn(),
+  };
 });
 
-vi.mock("../src/offscreen/ai", () => ({ labelBatch: mocks.labelBatch, remoteConfigValues: () => ({ cloud_enabled: true }) }));
+vi.mock("../src/offscreen/ai", () => ({
+  labelBatch: mocks.labelBatch,
+  remoteConfigValues: () => ({ cloud_enabled: true }),
+  useSharedStore: mocks.useSharedStore,
+  voteShared: mocks.voteShared,
+}));
+vi.mock("firebase/auth/web-extension", () => ({ getAuth: vi.fn(), signInAnonymously: vi.fn() }));
 
 import { handleMessage, isTrustedSender } from "../src/offscreen/offscreen";
 
@@ -43,7 +54,10 @@ function send(msg: Message, sender: chrome.runtime.MessageSender): Promise<unkno
   });
 }
 
-beforeEach(() => mocks.labelBatch.mockClear());
+beforeEach(() => {
+  mocks.labelBatch.mockClear();
+  mocks.voteShared.mockClear();
+});
 
 describe("offscreen sender check", () => {
   it("is the listener the document registers", () => {
@@ -65,6 +79,16 @@ describe("offscreen sender check", () => {
     expect(await send(label(), sender as chrome.runtime.MessageSender)).toBe("not-handled");
     expect(await send({ type: "offscreen-rc", target: "offscreen" }, sender as chrome.runtime.MessageSender)).toBe("not-handled");
     expect(mocks.labelBatch).not.toHaveBeenCalled();
+  });
+
+  it("takes a shared-cache vote only from the service worker, with its mark", async () => {
+    const vote = (enforced: boolean): Message =>
+      ({ type: "offscreen-vote", target: "offscreen", origin: "https://shop.example", sig: "s", field: "wrong", ...(enforced ? { enforcedBy: "service-worker" } : {}) }) as Message;
+    expect(await send(vote(true), { ...worker, tab })).toBe("not-handled");
+    expect(await send(vote(false), worker)).toBe("not-handled");
+    expect(mocks.voteShared).not.toHaveBeenCalled();
+    expect(await send(vote(true), worker)).toBe(true);
+    expect(mocks.voteShared).toHaveBeenCalledWith("https://shop.example", "s", "wrong");
   });
 
   it("isTrustedSender wants the extension's own origin", () => {

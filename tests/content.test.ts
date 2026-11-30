@@ -268,6 +268,32 @@ describe("Namer", () => {
     expect($("#r").hasAttribute("aria-label")).toBe(false);
   });
 
+  it("sends each model request the controls' signatures, and 'Wrong' votes only on a public page", async () => {
+    const html = `<button id="m"><svg><path d="M1 2L3 4"/></svg></button>`;
+    page(html);
+    const votes: string[] = [];
+    const d = deps({ voteWrong: (sig) => void votes.push(sig) });
+    const n = new Namer(document, d);
+    await n.pass(document);
+    const sig = d.calls[0]!.controls[0]!.sig;
+    expect(sig).toMatch(/^[0-9a-f]{64}$/);
+    await n.markWrong($("#m"));
+    expect(votes).toEqual([sig]);
+
+    page(html);
+    const privateVotes: string[] = [];
+    const p = new Namer(
+      document,
+      deps({
+        verdict: { isPrivate: true, reason: "bank", cloudAllowed: false, minConfidence: "medium", batchSize: 8, promptVersion: "p1" },
+        voteWrong: (s) => void privateVotes.push(s),
+      }),
+    );
+    await p.pass(document);
+    await p.markWrong($("#m"));
+    expect(privateVotes).toEqual([]);
+  });
+
   it("a failed request leaves controls unnamed instead of throwing", async () => {
     page(`<button id="m"><svg><path d="M9 9"/></svg></button>`);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

@@ -33,6 +33,11 @@ export interface NamerDeps {
    * until it settles, so the service worker always hears about it first.
    */
   notifyPrivate: (reason: string) => Promise<void>;
+  /**
+   * "Wrong" on a public page: one vote against the name in the shared cache. Never called on a private page,
+   * and the service worker checks again before anything leaves the device.
+   */
+  voteWrong?: (sig: string) => void;
 }
 
 /** Wait this long after the last DOM change before naming, so a burst of re-renders is handled once. */
@@ -40,7 +45,7 @@ const DEBOUNCE_MS = 300;
 /** At most this many controls per pass, so a huge page never blocks the main thread for long. */
 const MAX_PER_PASS = 50;
 
-const emptyCounts = (): Record<LabelSource, number> => ({ rule: 0, device: 0, cloud: 0, cache: 0, user: 0 });
+const emptyCounts = (): Record<LabelSource, number> => ({ rule: 0, device: 0, cloud: 0, cache: 0, user: 0, shared: 0 });
 
 export class Namer {
   readonly counts = emptyCounts();
@@ -155,8 +160,10 @@ export class Namer {
     this.recheckPrivacy();
     await this.privacyNotice;
     const view = this.doc.defaultView;
-    const controls: ControlContext[] = items.map(({ el }, i) => {
+    const controls: ControlContext[] = items.map(({ el, sig }, i) => {
       const ctx = buildContext(el, `c${i + 1}`);
+      // Keys the shared cache on public pages. The offscreen document never puts it in a prompt.
+      ctx.sig = sig;
       // Step 4 crops come from captureVisibleTab, which only sees the top frame's viewport.
       if (this.deps.isTop && view) {
         const r = el.getBoundingClientRect();
@@ -207,6 +214,7 @@ export class Namer {
     const sig = await this.signatureFor(el);
     removeName(el);
     await this.deps.cache.markWrong(sig);
+    if (!this.verdict.isPrivate) this.deps.voteWrong?.(sig);
   }
 
   // ------------------------------------------------------------- watching the page
