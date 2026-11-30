@@ -106,7 +106,8 @@ describe("names: create", () => {
   });
 
   it("refuses a missing field", async () => {
-    const { step: _s, ...noStep } = good("alice");
+    const noStep: Partial<ReturnType<typeof good>> = good("alice");
+    delete noStep.step;
     await expect(setDoc(doc(alice, "names", id(4)), noStep)).rejects.toThrow(DENIED);
   });
 
