@@ -20,19 +20,19 @@ All Firebase AI Logic code is in one file, [`src/offscreen/ai.ts`](src/offscreen
 | What | Where |
 |---|---|
 | `firebase/ai` imported (`getAI`, `getGenerativeModel`, `GoogleAIBackend`, `InferenceMode`, `InferenceSource`) | [`src/offscreen/ai.ts:12`](src/offscreen/ai.ts#L12) (import ends at line 20) |
-| Private pages: `InferenceMode.ONLY_ON_DEVICE` model | [`src/offscreen/ai.ts:186`](src/offscreen/ai.ts#L186) |
-| Public pages: `InferenceMode.PREFER_ON_DEVICE` model (Nano, cloud fallback) | [`src/offscreen/ai.ts:194`](src/offscreen/ai.ts#L194) |
-| Public hard cases: `InferenceMode.ONLY_IN_CLOUD` model | [`src/offscreen/ai.ts:203`](src/offscreen/ai.ts#L203) |
-| `generateContent()` on device (private pages) | [`src/offscreen/ai.ts:269`](src/offscreen/ai.ts#L269) |
-| `generateContent()` hybrid (public pages) | [`src/offscreen/ai.ts:304`](src/offscreen/ai.ts#L304) |
-| `generateContent()` cloud, hard cases only | [`src/offscreen/ai.ts:317`](src/offscreen/ai.ts#L317) |
-| `inferenceSource` read as a privacy tripwire (private page answered from the cloud: thrown away) | [`src/offscreen/ai.ts:270`](src/offscreen/ai.ts#L270) |
-| `inferenceSource` read to count device vs. cloud and set the popup badge | [`src/offscreen/ai.ts:305`](src/offscreen/ai.ts#L305) |
-| Manual on-device gate (`'LanguageModel' in self` + `availability()`), works around SDK issue #10635 | [`src/offscreen/ai.ts:82`](src/offscreen/ai.ts#L82) |
-| App Check (debug provider in dev builds only; reCAPTCHA cannot load in MV3, see `docs/design.md`) | [`src/offscreen/ai.ts:110`](src/offscreen/ai.ts#L110) |
-| Remote Config (model name, kill switch, confidence floor, extra private hosts) | [`src/offscreen/ai.ts:152`](src/offscreen/ai.ts#L152) |
-| Host re-checked against Remote Config's private list before any cloud call | [`src/offscreen/ai.ts:298`](src/offscreen/ai.ts#L298) |
-| The ladder entry point: private check first | [`src/offscreen/ai.ts:325`](src/offscreen/ai.ts#L325) |
+| Private pages: `InferenceMode.ONLY_ON_DEVICE` model | [`src/offscreen/ai.ts:202`](src/offscreen/ai.ts#L202) |
+| Public pages: `InferenceMode.PREFER_ON_DEVICE` model (Nano, cloud fallback) | [`src/offscreen/ai.ts:210`](src/offscreen/ai.ts#L210) |
+| Public hard cases: `InferenceMode.ONLY_IN_CLOUD` model | [`src/offscreen/ai.ts:219`](src/offscreen/ai.ts#L219) |
+| `generateContent()` on device (private pages) | [`src/offscreen/ai.ts:282`](src/offscreen/ai.ts#L282) |
+| `generateContent()` hybrid (public pages) | [`src/offscreen/ai.ts:355`](src/offscreen/ai.ts#L355) |
+| `generateContent()` cloud, hard cases only | [`src/offscreen/ai.ts:367`](src/offscreen/ai.ts#L367) |
+| `inferenceSource` read as a privacy tripwire (private page answered from the cloud: thrown away) | [`src/offscreen/ai.ts:283`](src/offscreen/ai.ts#L283) |
+| `inferenceSource` read to count device vs. cloud and set the popup badge | [`src/offscreen/ai.ts:356`](src/offscreen/ai.ts#L356) |
+| Manual on-device gate (`'LanguageModel' in self` + `availability()`), works around SDK issue #10635 | [`src/offscreen/ai.ts:102`](src/offscreen/ai.ts#L102) |
+| App Check (debug provider in dev builds only; reCAPTCHA cannot load in MV3, see `docs/design.md`) | [`src/offscreen/ai.ts:126`](src/offscreen/ai.ts#L126) |
+| Remote Config (model name, kill switch, confidence floor, extra private hosts) | [`src/offscreen/ai.ts:158`](src/offscreen/ai.ts#L158) |
+| Host re-checked against Remote Config's private list before any cloud call | [`src/offscreen/ai.ts:329`](src/offscreen/ai.ts#L329) |
+| The ladder entry point: private check first | [`src/offscreen/ai.ts:378`](src/offscreen/ai.ts#L378) |
 
 ## How names are chosen (routing policy)
 
@@ -127,6 +127,26 @@ The one control left unnamed in the cloud run is b1 on the bank page. That page 
 How the cloud run was measured: `npm run eval:cloud` loads the dev build (Firebase config plus App Check debug token, enforcement on) into Playwright's Chromium, which has no Nano, so every control the rules leave on a public page goes to step 5. It visits the three pages on localhost first, then on Firebase Hosting, and watches the offscreen document's network over the DevTools protocol. Remote Config was fetched from the server (status 200) and matched `RC_DEFAULTS`. Everything is in `fixtures/model-outputs-cloud.json`.
 
 How it was measured: `npm run eval:nano` runs the extension's own code (scan, rules, context, image crop, `labelBatch` on the device, `rejectLabel`) on the demo pages in Chrome with a spare profile (`SAYABLE_NANO_PROFILE`) holding a copy of the model, with no Firebase config. Every run, raw reply, and rejected name is in `fixtures/model-outputs-nano-chrome158.json`; `npm run eval` replays the first run. The extension wiring itself (service worker and offscreen document) was not driven in this run. The old hand-written stand-ins stay in `fixtures/model-outputs.json` and are not quoted anywhere.
+
+## Live ladder
+
+`node scripts/eval-ladder.mjs` loads the dev build into branded Chrome 158 with a spare profile, opens the hosted demo pages (bank.html is private, shop.html and form.html are public), and records which step named each control, when, and every request to `firebasevertexai.googleapis.com`. Measured 2026-11-29, 30 controls per run:
+
+| | Nano available | Nano unavailable (cloud fallback) |
+|---|---|---|
+| Step 2, rules | 25 controls, median 390 ms after load | 25, median 299 ms |
+| Steps 3-4, Gemini Nano | 5, median 13.1 s (cold model) | 0 |
+| Step 5, cloud | 0 | 4, median 5.7 s after load (request 2.0 s, `inferenceSource` in_cloud) |
+| Left unnamed | 0 | 1 (b1 on the private bank page: no Nano, and private pages never use the cloud) |
+| Requests to the cloud from the private page | 0 | 0 |
+| Acceptable names | 28/30 (Nano called the photo arrows "Previous jacket" and "Next jacket") | 29/30 |
+
+Nano answers are not deterministic: in two earlier runs with Nano, the two answers disagreed on the photo arrows and the cloud named them correctly. Results: [`fixtures/ladder-live-nano.json`](fixtures/ladder-live-nano.json), [`fixtures/ladder-live-cloud-fallback.json`](fixtures/ladder-live-cloud-fallback.json). The live run found one bug, now fixed: with no model and no component updater, `LanguageModel.availability()` never answers, which stalled the whole ladder, cloud included ([`fixtures/ladder-live-cloud-fallback-before-fix.json`](fixtures/ladder-live-cloud-fallback-before-fix.json)). It now gives up after 3 s ([`src/offscreen/ai.ts:79`](src/offscreen/ai.ts#L79)).
+
+| | |
+|---|---|
+| ![Private bank page named on device](docs/screenshots/ladder-nano-bank.png) | ![Shop page named with Nano](docs/screenshots/ladder-nano-shop.png) |
+| ![Private bank page without Nano: rules only](docs/screenshots/ladder-cloud-fallback-bank.png) | ![Shop page without Nano: cloud fallback](docs/screenshots/ladder-cloud-fallback-shop.png) |
 
 ## Screenshots
 
