@@ -1,0 +1,109 @@
+rules_version = '2';
+
+// Sayable's shared name cache (docs/14-contracts.md §D in the planning repo).
+//
+// Data model:
+//   names/{id}
+//     id        64 lowercase hex chars: sha256hex(origin + "|" + controlSignature)
+//     name      string, 1-60 chars, plain text (no "<", ">" or control characters, no edge spaces)
+//     step      "nano" | "cloud"   (which ladder step named it)
+//     right     int, starts at 0, only ever +1
+//     wrong     int, starts at 0, only ever +1
+//     createdAt timestamp, the server time of the create
+//     uid       the writer's anonymous-auth uid
+//   names/{id}/votes/{uid_field}
+//     One doc per user per counter, so each user can add at most one "right" and one "wrong" to a name.
+//     id        request.auth.uid + "_" + ("right" | "wrong")
+//     uid       request.auth.uid
+//     field     "right" | "wrong"
+//     createdAt timestamp, the server time of the vote
+//
+// Access:
+//   - Only signed-in (anonymous) users. Nothing here is personal: names come from public pages only,
+//     and a uid is a random anonymous id.
+//   - names: get by id only (no listing); create once with a strict shape; update only one counter by exactly +1, in the same batch
+//     as a new vote doc; never delete.
+//   - votes: create only, in the same batch as the matching +1; never read by other users, update or delete.
+//   - Everything else is denied.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------- helpers
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidNameId(id) {
+      return id is string && id.matches('^[0-9a-f]{64}$');
+    }
+
+    function namePath(id) {
+      return /databases/$(database)/documents/names/$(id);
+    }
+
+    function votePath(id, field) {
+      return /databases/$(database)/documents/names/$(id)/votes/$(request.auth.uid + '_' + field);
+    }
+
+    function isPlainName(n) {
+      return n is string && n.size() >= 1 && n.size() <= 60 && !n.matches('(?s).*[<>\\x00-\\x1f\\x7f].*') && n.trim() == n;
+    }
+
+    function isValidNewName(d) {
+      return d.keys().hasAll(['name', 'step', 'right', 'wrong', 'createdAt', 'uid'])
+        && d.keys().hasOnly(['name', 'step', 'right', 'wrong', 'createdAt', 'uid'])
+        && isPlainName(d.name)
+        && d.step in ['nano', 'cloud']
+        && d.right is int && d.right == 0
+        && d.wrong is int && d.wrong == 0
+        && d.createdAt is timestamp && d.createdAt == request.time
+        && d.uid is string && d.uid == request.auth.uid;
+    }
+
+    // Exactly one counter goes up by exactly 1, every other field stays as it was, and this user's vote
+    // doc for that counter does not exist yet but will exist once the batch commits.
+    function isOneVote(id, field) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([field])
+        && request.resource.data[field] is int
+        && request.resource.data[field] == resource.data[field] + 1
+        && !exists(votePath(id, field))
+        && existsAfter(votePath(id, field));
+    }
+
+    // ---------------------------------------------------------------- names
+
+    match /names/{id} {
+      // One doc at a time by its id, which only someone who already knows the page and control can work out.
+      // Listing the collection is refused, so nobody can browse which sites have shared names.
+      allow get: if isSignedIn() && isValidNameId(id);
+      allow list: if false;
+
+      allow create: if isSignedIn() && isValidNameId(id) && isValidNewName(request.resource.data);
+
+      allow update: if isSignedIn() && isValidNameId(id) && (isOneVote(id, 'right') || isOneVote(id, 'wrong'));
+
+      allow delete: if false;
+
+      // ---------------------------------------------------------------- votes
+
+      match /votes/{voteId} {
+        allow read, update, delete: if false;
+
+        // The vote and the +1 must land together: the counter after the batch is one more than before.
+        allow create: if isSignedIn()
+          && isValidNameId(id)
+          && request.resource.data.keys().hasAll(['uid', 'field', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'field', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.field in ['right', 'wrong']
+          && voteId == request.auth.uid + '_' + request.resource.data.field
+          && request.resource.data.createdAt == request.time
+          && exists(namePath(id))
+          && getAfter(namePath(id)).data[request.resource.data.field]
+            == get(namePath(id)).data[request.resource.data.field] + 1;
+      }
+    }
+  }
+}

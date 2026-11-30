@@ -15,7 +15,10 @@
     "eval": "node scripts/eval.mjs",
     "eval:nano": "node scripts/eval-nano.mjs",
     "eval:cloud": "node scripts/eval-cloud.mjs",
+    "eval:ladder": "node scripts/eval-ladder.mjs",
+    "test:rules": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-sayable-rules \"npx vitest run --config vitest.rules.config.ts\"",
     "deploy:firebase": "npx -y firebase-tools@latest deploy --only hosting,remoteconfig --non-interactive",
+    "deploy:rules": "npx -y firebase-tools@latest deploy --only firestore:rules --non-interactive",
     "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
