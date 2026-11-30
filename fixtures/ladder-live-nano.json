@@ -1,0 +1,676 @@
+{
+  "synthetic": false,
+  "scenario": "nano",
+  "note": "Recorded by scripts/eval-ladder.mjs on 2026-11-30: the dev build loaded into branded Chrome 158.0.8127.37 (spare profile with the on-device model) on https://sayable-hybrid.web.app. 'step' comes from the data-bn mark on the control; 'msFromLoad' is the time from navigation to the name. Device names pass the ON_DEVICE inferenceSource tripwire in src/offscreen/ai.ts before they are returned; cloud names carry the inferenceSource in cloudLog.",
+  "chrome": "158.0.8127.37",
+  "host": "https://sayable-hybrid.web.app",
+  "availability": "available",
+  "summary": {
+    "acceptable": 29,
+    "confidentWrong": 1,
+    "total": 30,
+    "steps": {
+      "3-4 Gemini Nano": {
+        "count": 2,
+        "medianMsFromLoad": 44959
+      },
+      "2 rules": {
+        "count": 25,
+        "medianMsFromLoad": 433
+      },
+      "5 cloud": {
+        "count": 3,
+        "medianMsFromLoad": 38568
+      }
+    },
+    "privatePageVertexRequests": 0,
+    "cloudGenerateRequests": 1,
+    "medianCloudRequestMs": 1776,
+    "inferenceSources": [
+      "in_cloud"
+    ]
+  },
+  "pages": [
+    {
+      "page": "bank.html",
+      "private": true,
+      "tabRecord": {
+        "frames": {
+          "0": {
+            "counts": {
+              "cache": 0,
+              "cloud": 0,
+              "device": 1,
+              "rule": 10,
+              "shared": 0,
+              "user": 0
+            },
+            "unnamed": 0
+          }
+        },
+        "host": "sayable-hybrid.web.app",
+        "lastModelSource": "device",
+        "privacy": {
+          "isPrivate": true,
+          "reason": "This page has a password field."
+        },
+        "url": "https://sayable-hybrid.web.app/bank.html"
+      },
+      "tagsShown": true,
+      "controls": [
+        {
+          "id": "b1",
+          "expected": "Download statement",
+          "label": "Download statement",
+          "source": "device",
+          "step": "3-4 Gemini Nano",
+          "msFromLoad": 51349,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "device",
+            "ariaLabel": "Download statement"
+          }
+        },
+        {
+          "id": "b2",
+          "expected": "Print",
+          "label": "Print",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 333,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Print"
+          }
+        },
+        {
+          "id": "b3",
+          "expected": "Filter",
+          "label": "Filter",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 333,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Filter"
+          }
+        },
+        {
+          "id": "b4",
+          "expected": "Search",
+          "label": "Search",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 333,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Search"
+          }
+        },
+        {
+          "id": "b5",
+          "expected": "Settings",
+          "label": "Settings",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 333,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Settings"
+          }
+        },
+        {
+          "id": "b6",
+          "expected": "Sign out",
+          "label": "Sign out",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 333,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Sign out"
+          }
+        },
+        {
+          "id": "b7",
+          "expected": "Download October 2026 statement",
+          "label": "Statement 2026-10 PDF",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 333,
+          "score": 1,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Statement 2026-10 PDF"
+          }
+        },
+        {
+          "id": "b8",
+          "expected": "Messages",
+          "label": "Email",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 333,
+          "score": 1,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Email"
+          }
+        },
+        {
+          "id": "b9",
+          "expected": "More options",
+          "label": "More options",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 333,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "More options"
+          }
+        },
+        {
+          "id": "b10",
+          "expected": "More options",
+          "label": "More options",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 333,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "More options"
+          }
+        },
+        {
+          "id": "b11",
+          "expected": "More options",
+          "label": "More options",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 333,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "More options"
+          }
+        }
+      ],
+      "vertexRequests": [],
+      "screenshot": "docs/screenshots/ladder-nano-bank.png"
+    },
+    {
+      "page": "shop.html",
+      "private": false,
+      "tabRecord": {
+        "frames": {
+          "0": {
+            "counts": {
+              "cache": 0,
+              "cloud": 3,
+              "device": 1,
+              "rule": 6,
+              "shared": 0,
+              "user": 0
+            },
+            "unnamed": 0
+          }
+        },
+        "host": "sayable-hybrid.web.app",
+        "lastModelSource": "cloud",
+        "privacy": {
+          "isPrivate": false,
+          "reason": ""
+        },
+        "url": "https://sayable-hybrid.web.app/shop.html"
+      },
+      "tagsShown": true,
+      "controls": [
+        {
+          "id": "s1",
+          "expected": "Cart",
+          "label": "Cart",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 434,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Cart"
+          }
+        },
+        {
+          "id": "s2",
+          "expected": "Add to wishlist",
+          "label": "Add wishlist",
+          "source": "device",
+          "step": "3-4 Gemini Nano",
+          "msFromLoad": 38568,
+          "score": 0,
+          "layout": {
+            "w": 48,
+            "h": 48,
+            "visible": true,
+            "bn": "device",
+            "ariaLabel": "Add wishlist"
+          }
+        },
+        {
+          "id": "s3",
+          "expected": "Search",
+          "label": "Search",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 433,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Search"
+          }
+        },
+        {
+          "id": "s4",
+          "expected": "Add to bag",
+          "label": "Add to bag",
+          "source": "cloud",
+          "step": "5 cloud",
+          "msFromLoad": 38568,
+          "score": 2,
+          "layout": {
+            "w": 48,
+            "h": 48,
+            "visible": true,
+            "bn": "cloud",
+            "ariaLabel": "Add to bag"
+          }
+        },
+        {
+          "id": "s5",
+          "expected": "Previous photo",
+          "label": "Previous photo",
+          "source": "cloud",
+          "step": "5 cloud",
+          "msFromLoad": 38568,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "cloud",
+            "ariaLabel": "Previous photo"
+          }
+        },
+        {
+          "id": "s6",
+          "expected": "Next photo",
+          "label": "Next photo",
+          "source": "cloud",
+          "step": "5 cloud",
+          "msFromLoad": 38568,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "cloud",
+            "ariaLabel": "Next photo"
+          }
+        },
+        {
+          "id": "s7",
+          "expected": "Account",
+          "label": "Account",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 434,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Account"
+          }
+        },
+        {
+          "id": "s8",
+          "expected": "Share on X",
+          "label": "Share on X",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 434,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Share on X"
+          }
+        },
+        {
+          "id": "s9",
+          "expected": "Menu",
+          "label": "Menu",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 433,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Menu"
+          }
+        },
+        {
+          "id": "s10",
+          "expected": "Close",
+          "label": "Close",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 433,
+          "score": 2,
+          "layout": {
+            "w": 28,
+            "h": 28,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Close"
+          }
+        }
+      ],
+      "vertexRequests": [
+        {
+          "target": "chrome-extension://mpgfjneeeappkmobjgjappnjgfibdjjc/offscreen.html",
+          "url": "https://firebasevertexai.googleapis.com/v1beta/projects/sayable-hybrid/models/gemini-3.5-flash-lite:generateContent",
+          "status": 200,
+          "ms": 1776
+        }
+      ],
+      "screenshot": "docs/screenshots/ladder-nano-shop.png"
+    },
+    {
+      "page": "form.html",
+      "private": false,
+      "tabRecord": {
+        "frames": {
+          "0": {
+            "counts": {
+              "cache": 0,
+              "cloud": 0,
+              "device": 0,
+              "rule": 9,
+              "shared": 0,
+              "user": 0
+            },
+            "unnamed": 0
+          }
+        },
+        "host": "sayable-hybrid.web.app",
+        "lastModelSource": "none",
+        "privacy": {
+          "isPrivate": false,
+          "reason": ""
+        },
+        "url": "https://sayable-hybrid.web.app/form.html"
+      },
+      "tagsShown": true,
+      "controls": [
+        {
+          "id": "f1",
+          "expected": "Email",
+          "label": "Email",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 439,
+          "score": 2,
+          "layout": {
+            "w": 686,
+            "h": 42,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Email"
+          }
+        },
+        {
+          "id": "f2",
+          "expected": "Phone",
+          "label": "Phone",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 439,
+          "score": 2,
+          "layout": {
+            "w": 686,
+            "h": 42,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Phone"
+          }
+        },
+        {
+          "id": "f3",
+          "expected": "Subscribe",
+          "label": "Notifications",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 439,
+          "score": 1,
+          "layout": {
+            "w": 44,
+            "h": 44,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Notifications"
+          }
+        },
+        {
+          "id": "f4",
+          "expected": "Search",
+          "label": "Search",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 439,
+          "score": 2,
+          "layout": {
+            "w": 686,
+            "h": 42,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Search"
+          }
+        },
+        {
+          "id": "f5",
+          "expected": "ZIP code",
+          "label": "Postal code",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 439,
+          "score": 1,
+          "layout": {
+            "w": 686,
+            "h": 42,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Postal code"
+          }
+        },
+        {
+          "id": "f6",
+          "expected": "Edit",
+          "label": "Edit",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 2546,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Edit"
+          }
+        },
+        {
+          "id": "f7",
+          "expected": "Copy",
+          "label": "Copy",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 2546,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Copy"
+          }
+        },
+        {
+          "id": "f8",
+          "expected": "Delete",
+          "label": "Delete",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 2546,
+          "score": 2,
+          "layout": {
+            "w": 40,
+            "h": 40,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Delete"
+          }
+        },
+        {
+          "id": "f9",
+          "expected": "Birthday",
+          "label": "Birthday",
+          "source": "rule",
+          "step": "2 rules",
+          "msFromLoad": 439,
+          "score": 2,
+          "layout": {
+            "w": 686,
+            "h": 44,
+            "visible": true,
+            "bn": "rule",
+            "ariaLabel": "Birthday"
+          }
+        }
+      ],
+      "vertexRequests": [],
+      "screenshot": "docs/screenshots/ladder-nano-form.png"
+    }
+  ],
+  "offscreenConsole": [
+    {
+      "phase": "bank.html",
+      "level": "info",
+      "text": "[Sayable] Nano loaded in 20787 ms"
+    },
+    {
+      "phase": "bank.html",
+      "level": "info",
+      "text": "[Sayable] Nano text answer: 43522 ms, 1/1 named"
+    },
+    {
+      "phase": "bank.html",
+      "level": "info",
+      "text": "[Sayable] Nano image answer: 6857 ms, 1/1 named"
+    },
+    {
+      "phase": "shop.html",
+      "level": "info",
+      "text": "[Sayable] Nano text answer: 14799 ms, 4/4 named"
+    },
+    {
+      "phase": "shop.html",
+      "level": "info",
+      "text": "[Sayable] Nano image answer: 19633 ms, 4/4 named"
+    },
+    {
+      "phase": "shop.html",
+      "level": "info",
+      "text": "[Sayable] lowered a Nano name for c1 to low: page noun \"jacket\" stands in for what the control acts on"
+    },
+    {
+      "phase": "shop.html",
+      "level": "info",
+      "text": "[Sayable] lowered a Nano name for c2 to low: page noun \"jacket\" stands in for what the control acts on"
+    },
+    {
+      "phase": "shop.html",
+      "level": "info",
+      "text": "[Sayable] lowered a Nano name for c3 to low: page noun \"jacket\" stands in for what the control acts on"
+    }
+  ],
+  "remoteConfig": {
+    "batch_size": 8,
+    "cloud_enabled": true,
+    "cloud_model": "gemini-3.5-flash-lite",
+    "extra_private_hosts": [],
+    "max_ladder_step": 5,
+    "min_inject_confidence": "medium",
+    "prompt_version": "p1",
+    "shared_cache_enabled": true
+  },
+  "cloudLog": [
+    {
+      "host": "sayable-hybrid.web.app",
+      "inferenceSource": "in_cloud",
+      "request": "These controls were too hard for a small on-device model. Look closely at each image and the nearby text before answering. \nSite: sayable-hybrid.web.app\nPage title: \"Fern and Field Outfitters (demo)\"\nControls:\nc1: <button id=\"s5\" class=\"carousel-prev\"> | heading=\"Trail Runner 2 Jacket\" | nearby=[\"Photo 1 of 4\"] | position=\"1st of 2 buttons in section\" | image=attached\nc2: <button id=\"s6\" class=\"carousel-next\"> | heading=\"Trail Runner 2 Jacket\" | nearby=[\"Photo 1 of 4\"] | position=\"2nd of 2 buttons in section\" | image=attached\nc3: <button id=\"s4\" class=\"add-bag\"> | icon=img:bag.svg | heading=\"Trail Runner 2 Jacket\" | position=\"1st of 2 buttons in div\" | image=attached",
+      "response": "{\n  \"labels\": [\n    {\n      \"id\": \"c1\",\n      \"label\": \"Previous photo\",\n      \"confidence\": \"high\",\n      \"kind\": \"action\"\n    },\n    {\n      \"id\": \"c2\",\n      \"label\": \"Next photo\",\n      \"confidence\": \"high\",\n      \"kind\": \"action\"\n    },\n    {\n      \"id\": \"c3\",\n      \"label\": \"Add to bag\",\n      \"confidence\": \"high\",\n      \"kind\": \"action\"\n    }\n  ]\n}",
+      "ts": 1796002115145
+    }
+  ]
+}

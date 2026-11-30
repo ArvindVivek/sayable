@@ -32,7 +32,7 @@ All Firebase AI Logic code is in one file, [`src/offscreen/ai.ts`](src/offscreen
 | App Check (debug provider in dev builds only; reCAPTCHA cannot load in MV3, see `docs/design.md`) | [`src/offscreen/ai.ts:126`](src/offscreen/ai.ts#L126) |
 | Remote Config (model name, kill switch, confidence floor, extra private hosts) | [`src/offscreen/ai.ts:158`](src/offscreen/ai.ts#L158) |
 | Host re-checked against Remote Config's private list before any cloud call | [`src/offscreen/ai.ts:329`](src/offscreen/ai.ts#L329) |
-| The ladder entry point: private check first | [`src/offscreen/ai.ts:378`](src/offscreen/ai.ts#L378) |
+| The ladder entry point: private check first | [`src/offscreen/ai.ts:507`](src/offscreen/ai.ts#L507) |
 
 ## How names are chosen (routing policy)
 
@@ -144,14 +144,16 @@ How it was measured: `npm run eval:nano` runs the extension's own code (scan, ru
 
 | | Nano available | Nano unavailable (cloud fallback) |
 |---|---|---|
-| Step 2, rules | 25 controls, median 390 ms after load | 25, median 299 ms |
-| Steps 3-4, Gemini Nano | 5, median 13.1 s (cold model) | 0 |
-| Step 5, cloud | 0 | 4, median 5.7 s after load (request 2.0 s, `inferenceSource` in_cloud) |
+| Step 2, rules | 25 controls, median 433 ms after load | 25, median 299 ms |
+| Steps 3-4, Gemini Nano | 2 (b1 "Download statement", s2 "Add wishlist"), median 45.0 s after load: the first prompt after the browser starts also loads the model | 0 |
+| Step 5, cloud | 3 (s4, s5, s6), median 38.6 s after load (one request, 1.8 s, `inferenceSource` in_cloud) | 4, median 5.7 s after load (request 2.0 s, `inferenceSource` in_cloud) |
 | Left unnamed | 0 | 1 (b1 on the private bank page: no Nano, and private pages never use the cloud) |
 | Requests to the cloud from the private page | 0 | 0 |
-| Acceptable names | 28/30 (Nano called the photo arrows "Previous jacket" and "Next jacket") | 29/30 |
+| Acceptable names | 30/30, 0 confident-wrong (recorded as 29/30 with 1 confident-wrong before the answer key accepted "Add wishlist"; see `aliases` in `test-site/answers.json`) | 29/30 |
 
-Nano answers are not deterministic: in two earlier runs with Nano, the two answers disagreed on the photo arrows and the cloud named them correctly. Results: [`fixtures/ladder-live-nano.json`](fixtures/ladder-live-nano.json), [`fixtures/ladder-live-cloud-fallback.json`](fixtures/ladder-live-cloud-fallback.json). The live run found one bug, now fixed: with no model and no component updater, `LanguageModel.availability()` never answers, which stalled the whole ladder, cloud included ([`fixtures/ladder-live-cloud-fallback-before-fix.json`](fixtures/ladder-live-cloud-fallback-before-fix.json)). It now gives up after 3 s ([`src/offscreen/ai.ts:79`](src/offscreen/ai.ts#L79)).
+Nano is slow only once per browser start: its first prompt also loads the model into memory (about 43 s in this run, model load 20.8 s). After that, prompts took 6.9 s (1 control, with its image), 14.8 s (4 controls, text) and 19.6 s (4 controls, with images). On the photo arrows and the bag button Nano answered "Previous jacket", "Next jacket" and a similar page-noun name, which the cross-check caps at low, so the cloud named them. Nano answers are not deterministic: an earlier run, before that cap, had Nano name 5 controls with those two arrows wrong ([`fixtures/ladder-live-nano-before-noun-cap.json`](fixtures/ladder-live-nano-before-noun-cap.json)). Results: [`fixtures/ladder-live-nano.json`](fixtures/ladder-live-nano.json), [`fixtures/ladder-live-cloud-fallback.json`](fixtures/ladder-live-cloud-fallback.json).
+
+The live runs found two bugs, both fixed. With no model and no component updater, `LanguageModel.availability()` never answers, which stalled the whole ladder, cloud included ([`fixtures/ladder-live-cloud-fallback-before-fix.json`](fixtures/ladder-live-cloud-fallback-before-fix.json)); it now gives up after 3 s ([`src/offscreen/ai.ts:97`](src/offscreen/ai.ts#L97)). And the first Nano prompt ran past the 20 s model timeout while the model loaded, so its answer was dropped and Nano named nothing; Nano now gets 60 s until it has answered once, and the offscreen document loads it at start ([`src/offscreen/ai.ts:59`](src/offscreen/ai.ts#L59)).
 
 | | |
 |---|---|

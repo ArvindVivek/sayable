@@ -43,7 +43,7 @@ describe("agreement", () => {
   });
 
   it("caps at low when a page noun is the name's only object, even when both answers agree", () => {
-    // Live run 2026-11-29 (fixtures/ladder-live-nano.json): both answers said "Previous jacket" for a photo
+    // Live run 2026-11-29 (fixtures/ladder-live-nano-before-noun-cap.json): both answers said "Previous jacket" for a photo
     // arrow; one level down left it at medium, which met the floor and was applied instead of going to the cloud.
     const prev = ctx({ tag: '<button class="carousel-prev">', heading: "Trail Runner 2 Jacket" });
     const v = agreement("Previous jacket", "Previous jacket", prev, "Fern and Field Outfitters", "high");
