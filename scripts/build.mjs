@@ -3,15 +3,23 @@
 // `npm run build` is the release build: no sourcemaps, and it refuses to run if an App Check debug token
 // is set anywhere, so a token can never ship. `npm run build:dev` (or SAYABLE_DEV=1) is the only build
 // that inlines the token, for local testing against a real Firebase project.
+//
+// `npm run build:judge` (--judge) is a release build for the hackathon judges: no sourcemaps, but it inlines
+// SAYABLE_JUDGE_DEBUG_TOKEN from .env.local, a separate App Check debug token made only for judging (revoke it
+// in the Firebase console when judging ends). It writes judge/sayable-judge/ and judge/sayable-judge.zip, both
+// git-ignored. Never publish the zip.
+import { spawnSync } from "node:child_process";
 import { build } from "esbuild";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-// SAYABLE_OUT_DIR lets the build test write somewhere other than dist/.
-const dist = process.env.SAYABLE_OUT_DIR || join(root, "dist");
 const dev = process.argv.includes("--dev") || process.env.SAYABLE_DEV === "1";
+const judge = !dev && process.argv.includes("--judge");
+// SAYABLE_OUT_DIR (and SAYABLE_JUDGE_ZIP) let the build test write somewhere else.
+const dist = process.env.SAYABLE_OUT_DIR || join(root, judge ? "judge/sayable-judge" : "dist");
+const judgeZip = process.env.SAYABLE_JUDGE_ZIP || join(root, "judge/sayable-judge.zip");
 
 // The real Firebase web config is git-ignored. Without it the build uses the example file,
 // which exports null, and the extension runs rules + on-device only (no cloud step).
@@ -45,13 +53,24 @@ const env = readEnvLocal();
 // ignores it (and checks below that its value never reaches dist/), but refuses a token passed explicitly.
 const localToken = (env.SAYABLE_APPCHECK_DEBUG_TOKEN || "").trim();
 const explicitToken = (process.env.SAYABLE_APPCHECK_DEBUG_TOKEN || "").trim();
-const debugToken = dev ? explicitToken || localToken : "";
+// The judge token lives only in .env.local; it is never read from the environment, so a CI or shell variable
+// cannot slip one into a build.
+const judgeToken = (env.SAYABLE_JUDGE_DEBUG_TOKEN || "").trim();
+const debugToken = dev ? explicitToken || localToken : judge ? judgeToken : "";
 
 if (explicitToken && !dev) {
   console.error(
     "Refusing to build: an App Check debug token is set (SAYABLE_APPCHECK_DEBUG_TOKEN). " +
       "A release build must never carry it. Use `npm run build:dev` for local testing, or unset it.",
   );
+  process.exit(1);
+}
+if (judge && !judgeToken) {
+  console.error("Refusing to build the judge build: SAYABLE_JUDGE_DEBUG_TOKEN is not set in .env.local.");
+  process.exit(1);
+}
+if (judge && judgeToken === localToken) {
+  console.error("Refusing to build the judge build: the judge token must not be the same as the dev token.");
   process.exit(1);
 }
 
@@ -67,7 +86,7 @@ const common = {
   plugins: [firebaseConfigPlugin],
   loader: { ".svg": "text" },
   define: {
-    __APPCHECK_DEBUG_TOKEN__: JSON.stringify(dev ? debugToken : ""),
+    __APPCHECK_DEBUG_TOKEN__: JSON.stringify(debugToken),
   },
 };
 
@@ -90,12 +109,43 @@ if (!dev) {
     if (!/\.(js|html|json)$/.test(file)) continue;
     const text = readFileSync(file, "utf8");
     if (/sourceMappingURL=/.test(text)) problems.push(`${name}: sourcemap link`);
-    if (/FIREBASE_APPCHECK_DEBUG_TOKEN\s*=\s*["'`][^"'`]+/.test(text)) problems.push(`${name}: inlined debug token`);
+    if (!judge && /FIREBASE_APPCHECK_DEBUG_TOKEN\s*=\s*["'`][^"'`]+/.test(text)) problems.push(`${name}: inlined debug token`);
     if (localToken && text.includes(localToken)) problems.push(`${name}: the .env.local debug token`);
+    if (!judge && judgeToken && text.includes(judgeToken)) problems.push(`${name}: the judge debug token`);
   }
   if (problems.length) {
     console.error(`Release build check failed:\n  ${problems.join("\n  ")}`);
     process.exit(1);
   }
 }
-console.log(`Built ${dev ? "a dev build" : "a release build"} ${existsSync(realConfig) ? "with" : "without"} a Firebase config into ${dist}`);
+if (judge) {
+  writeFileSync(join(dist, "README.txt"), judgeReadme());
+  rmSync(judgeZip, { force: true });
+  mkdirSync(dirname(judgeZip), { recursive: true });
+  const z = spawnSync("zip", ["-qr", judgeZip, "."], { cwd: dist, encoding: "utf8" });
+  if (z.status !== 0) {
+    console.error(`Could not write ${judgeZip}: ${z.stderr || z.error}`);
+    process.exit(1);
+  }
+  console.log(`Wrote the judge build to ${judgeZip}`);
+}
+console.log(`Built ${dev ? "a dev build" : judge ? "the judge build" : "a release build"} ${existsSync(realConfig) ? "with" : "without"} a Firebase config into ${dist}`);
+
+// A function declaration, so it is hoisted and the judge step above can call it.
+function judgeReadme() {
+  return `Sayable: judge build
+
+This is the release build of Sayable with one addition: it carries an App Check debug token made only for
+judging, so the cloud step (Gemini through Firebase AI Logic) works in an unpacked extension. The token is
+revocable and will be revoked when judging ends. Please do not share it or this zip.
+
+To try it:
+1. Unzip this folder.
+2. Open chrome://extensions, turn on Developer mode, click "Load unpacked", and pick the unzipped folder.
+3. Open https://sayable-hybrid.web.app/shop.html. Icon-only buttons get names you can say, for example
+   "Click Add to bag". Names from Gemini in the cloud show in the toolbar popup.
+
+Private pages (password or card fields, and sites like banks) never reach the cloud: they get rules and
+on-device Gemini Nano only.
+`;
+}

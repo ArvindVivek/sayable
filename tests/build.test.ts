@@ -65,3 +65,33 @@ describe("release build", { timeout: 60_000 }, () => {
     expect(viaEnv.text).toContain(TOKEN);
   });
 });
+
+describe("judge build", { timeout: 60_000 }, () => {
+  const JUDGE = "7e8f9a0b-judge-only-token-1c2d";
+  function envFile(text: string) {
+    const dir = mkdtempSync(join(tmpdir(), "sayable-env-"));
+    outs.push(dir);
+    writeFileSync(join(dir, ".env.local"), text);
+    return { SAYABLE_IGNORE_ENV_LOCAL: "", SAYABLE_ENV_LOCAL: join(dir, ".env.local"), SAYABLE_JUDGE_ZIP: join(dir, "judge.zip") };
+  }
+
+  it("inlines only the judge token from .env.local, with no sourcemaps, and writes a zip and README", () => {
+    const env = envFile(`SAYABLE_APPCHECK_DEBUG_TOKEN=${TOKEN}\nSAYABLE_JUDGE_DEBUG_TOKEN=${JUDGE}\n`);
+    const r = runBuild(env, ["--judge"]);
+    expect(r.status).toBe(0);
+    expect(r.text).toContain(JUDGE);
+    expect(r.text).not.toContain(TOKEN);
+    expect(r.files.filter((f) => f.endsWith(".map"))).toEqual([]);
+    expect(r.files).toContain("README.txt");
+    expect(readdirSync(join(env.SAYABLE_JUDGE_ZIP, ".."))).toContain("judge.zip");
+  });
+
+  it("refuses without a judge token, and the normal release build never carries it", () => {
+    expect(runBuild(envFile(""), ["--judge"]).status).toBe(1);
+    const release = runBuild(envFile(`SAYABLE_JUDGE_DEBUG_TOKEN=${JUDGE}\n`));
+    expect(release.status).toBe(0);
+    expect(release.text).not.toContain(JUDGE);
+    // A token in the shell still makes any non-dev build refuse, the judge build included.
+    expect(runBuild({ ...envFile(`SAYABLE_JUDGE_DEBUG_TOKEN=${JUDGE}\n`), SAYABLE_APPCHECK_DEBUG_TOKEN: TOKEN }, ["--judge"]).status).toBe(1);
+  });
+});
