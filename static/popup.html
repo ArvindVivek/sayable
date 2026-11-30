@@ -1,59 +1,82 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sayable</title>
-    <link rel="stylesheet" href="popup.css" />
-  </head>
-  <body>
-    <main id="app" aria-busy="true">
-      <header class="top">
-        <img src="icons/icon-48.png" alt="" width="28" height="28" />
-        <h1>Sayable</h1>
-        <span id="badge" class="badge badge-idle" role="status"></span>
-      </header>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sayable</title>
+  <link rel="icon" href="icons/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="sayable.css" />
+  <link rel="stylesheet" href="popup.css" />
+  <script type="module" src="popup.js"></script>
+</head>
+<body class="backdrop">
+  <!-- Ships in its final layout: shimmer blocks where the sentence and the lines will be, and the switches
+       disabled, so nothing moves when the page's state arrives. -->
+  <div id="app" class="app" data-view="loading">
+    <header class="top">
+      <img class="logo" src="icons/logo.svg" alt="" width="24" height="24" />
+      <h1 class="brand">Sayable</h1>
+      <button id="settings" type="button" class="icon-btn" aria-label="Settings"><span data-icon="settings"></span></button>
+    </header>
 
-      <div id="loading" class="loading" aria-label="Loading">
-        <span class="spinner" aria-hidden="true"></span>
+    <main id="main" aria-busy="true">
+      <div id="page" class="card status">
+        <div class="status-head">
+          <p id="host" class="host"><span class="skeleton sk-host" aria-hidden="true"></span></p>
+          <!-- The sentence people see counts up, so screen readers get the finished one from #status, once. -->
+          <p id="sentence" class="sentence" aria-hidden="true"><span class="skeleton sk-line"></span></p>
+          <p id="status" class="sr-only" role="status"></p>
+          <p id="detail" class="hint detail" hidden></p>
+          <p id="action" class="action" hidden><button id="open-settings" type="button" class="btn">Open settings</button></p>
+
+          <div id="where" class="where">
+            <div id="where-line" class="where-line">
+              <span id="where-icon" class="where-icon" aria-hidden="true"><span class="skeleton sk-tile"></span></span>
+              <p id="where-text" class="where-text"><span class="skeleton sk-where" aria-hidden="true"></span></p>
+            </div>
+            <div id="where-private" class="where-private" hidden>
+              <p class="chip"><span data-icon="lock"></span><span id="private-text"></span></p>
+              <p id="private-reason" class="hint"></p>
+            </div>
+          </div>
+        </div>
+
+        <details id="sources" class="sources" inert>
+          <summary><span>Where the names came from</span><span data-icon="chevron-down"></span></summary>
+          <div id="names" class="names"></div>
+        </details>
+      </div>
+      <p id="names-status" class="sr-only" aria-live="polite"></p>
+
+      <div class="card switches">
+        <label class="switch">
+          <span class="switch-text"><span id="enabled-label" class="switch-label">Name controls on this site</span></span>
+          <input id="s-enabled" type="checkbox" role="switch" aria-labelledby="enabled-label" disabled />
+          <span class="switch-state" aria-hidden="true"></span>
+        </label>
+        <label class="switch">
+          <span class="switch-text"><span id="tags-label" class="switch-label">Show names on screen</span><span id="tags-hint" class="hint">For voice control. Say the name you see.</span></span>
+          <input id="s-tags" type="checkbox" role="switch" aria-labelledby="tags-label" aria-describedby="tags-hint" disabled />
+          <span class="switch-state" aria-hidden="true"></span>
+        </label>
+        <label class="switch">
+          <span class="switch-text"><span id="keep-label" class="switch-label">Keep this site on this computer</span></span>
+          <input id="s-keep" type="checkbox" role="switch" aria-labelledby="keep-label" disabled />
+          <span class="switch-state" aria-hidden="true"></span>
+        </label>
+        <p id="save-error" class="save-error" aria-live="polite"></p>
       </div>
 
-      <div id="content" hidden>
-        <p id="host" class="host"></p>
-        <p id="private" class="note note-private" hidden></p>
-        <p id="unsupported" class="note" hidden>Sayable can't work on this page. Browser pages and the Web Store are off limits to extensions.</p>
-
-        <section aria-labelledby="counts-h">
-          <h2 id="counts-h">Named on this page</h2>
-          <ul id="counts" class="counts"></ul>
-          <p class="hint">Sayable only names buttons and links that had no name. The site's own names always win.</p>
-        </section>
-
-        <section aria-labelledby="settings-h">
-          <h2 id="settings-h">Settings</h2>
-          <label class="switch"><input type="checkbox" id="s-enabled" /><span>Name controls on this site</span></label>
-          <label class="switch"><input type="checkbox" id="s-keep" /><span>Keep this site on my device</span></label>
-          <label class="switch"><input type="checkbox" id="s-cloud" /><span>Ask Google's cloud for hard ones on public pages</span></label>
-          <label class="switch"><input type="checkbox" id="s-tags" /><span>Show names on screen</span></label>
-          <label class="switch"><input type="checkbox" id="s-suggested" /><span>Say "suggested" right after each name</span></label>
-        </section>
-
-        <section aria-labelledby="device-h">
-          <h2 id="device-h">On-device AI</h2>
-          <p id="device-text" class="device"></p>
-          <button id="device-get" type="button" class="button" hidden></button>
-          <progress id="device-progress" max="1" value="0" hidden></progress>
-        </section>
-
-        <details id="log">
-          <summary>Sent to Google's cloud <span id="log-count"></span></summary>
-          <p class="hint">The exact text of every cloud request and answer. Private pages never appear here.</p>
-          <ol id="log-list" class="log"></ol>
-        </details>
-
-        <p class="hint shortcut">To name a control yourself, move focus to it and press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>.</p>
+      <div id="setup" class="card setup" hidden>
+        <p>AI on this computer isn't set up yet.</p>
+        <button id="setup-go" type="button" class="btn">Set up</button>
       </div>
     </main>
-    <script type="module" src="popup.js"></script>
-  </body>
+
+    <footer class="foot">
+      <a id="all-settings" href="options.html" target="_blank" rel="noopener">All settings</a>
+      <p class="keys"><span class="keycaps"><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>N</kbd></span> <span class="hint">name the control in focus</span></p>
+    </footer>
+  </div>
+</body>
 </html>
