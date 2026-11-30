@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Sayable: the name tag drawn large. A yellow label with a pointer on its bottom edge and one bar where the name goes. -->
+  <rect width="128" height="128" rx="28" fill="#141414"/>
+  <path d="M26 34h76a6 6 0 0 1 6 6v36a6 6 0 0 1-6 6H76L64 96 52 82H26a6 6 0 0 1-6-6V40a6 6 0 0 1 6-6z" fill="#FFD60A"/>
+  <rect x="34" y="50" width="60" height="16" rx="3" fill="#141414"/>
+</svg>
