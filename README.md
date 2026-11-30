@@ -50,6 +50,12 @@ A page is **private** when it has a password or payment field, is on a bank, hea
 
 Only names at **medium** or **high** confidence are applied. Each one is set as `aria-label` with `aria-description="suggested"`, so a screen reader says "Download statement, button, suggested". Sayable never overwrites a name the site set, and when the site adds its own name later, Sayable removes its name and the site's wins.
 
+### Shared names (public pages only)
+
+Before step 3, a public page checks Firestore for a name other people's models already gave the same control on the same site (doc id: a hash of the origin and the control's signature; the page address is never stored). A shared name is served only when at least two people's own Nano or cloud calls produced it (`right >= 2`), "Wrong" votes are under half the "right" ones, and it passes the same local cross-check a Nano answer gets (so "Next jacket" on a photo arrow is a miss). Being served is not a vote: "right" goes up only when this browser's own model independently gives the same name, and "wrong" only from the Wrong name button. A name is shared only if every word is a generic control word (close, next, delete, share, ...) or comes from the control's own attributes, icon, or the page heading, so "Delete message from Dana" stays on the device. Name docs do not say who wrote them; each person's one vote per counter lives in an unreadable subcollection (`firestore.rules`, audit in `docs/rules-audit.md`).
+
+Remaining risk: anonymous sign-in is free, so one person with many accounts could still plant and vote up a name until Firestore App Check enforcement is on, and even then a real extension install can be scripted. The production design is a Cloud Function that does every write with admin credentials and per-install rate limits (it needs the paid Blaze plan); the Remote Config switch `shared_cache_enabled` turns the whole cache off at once.
+
 ## Not an overlay
 
 1. **You install it and can switch it off per site.** Site owners cannot buy it or point to it as a fix.

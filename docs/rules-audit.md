@@ -63,4 +63,10 @@ Treat these rules as a solid prototype, not a guarantee. The open findings below
 
 ## Where the rules are tested
 - `tests/rules/names.rules.ts`: the emulator suite. Run it with `npm run test:rules`; it needs Java.
-- `tests/shared-names.test.ts`: the client side, with Firestore mocked. It covers read validation, `wrong <= right`, and never touching the store on a private page.
+- `tests/shared-names.test.ts`: the client side, with Firestore mocked. It covers read validation, servability (`right >= 2 && wrong * 2 < right`), the local re-check before serving, voting "right" only on an independent match, the publish word filter, and never touching the store on a private page.
+
+## Fixed after the audit
+- **uid on the doc (PII):** removed. `names` docs hold only `name, step, right, wrong, createdAt`; the rules refuse a `uid` field. One vote per person per counter is still enforced through `names/{id}/votes/{uid_field}`, which nobody can read.
+- **Poisoning:** being served no longer votes "right". A client votes "right" only when its own Nano or cloud call gives the same normalized name. A name is served only with `right >= 2 && wrong * 2 < right` and when the local cross-check (src/shared/agree.ts) keeps it at medium; otherwise the ladder runs as if there were no doc. A writer alone can therefore never get a name served.
+- **Names that could hold personal text:** a name is published only if every word is a generic control word or comes from the tag attributes, icon key, or heading (`publishable` in src/shared/shared-names.ts). Words from nearby text, such as a sender's name, keep the name on the device.
+- **Still open:** many anonymous accounts can still vote together until App Check is enforced on Firestore; the production fix is a Cloud Function writer (see the README).
