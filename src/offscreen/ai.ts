@@ -70,23 +70,38 @@ export const remoteConfigValues = (): RemoteConfigValues => rcValues;
 
 // ---------------------------------------------------------------- on-device gate
 
-export async function deviceStatus(): Promise<DeviceStatus> {
-  if (!("LanguageModel" in self)) return "unavailable";
+/**
+ * How long availability() may take. In Chrome 158 with no on-device model and the component updater off
+ * (a new profile, or a managed Chrome that blocks component updates), availability() never settles, which
+ * stalled the whole ladder: no Nano and no cloud fallback either. A real answer comes back in well under
+ * a second, so 3 s only ever cuts off the hang.
+ */
+export const AVAILABILITY_TIMEOUT_MS = 3_000;
+
+/** availability(), or "unknown" when it throws or does not answer in time. */
+async function availabilityWithin(): Promise<DeviceStatus> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await LanguageModel.availability(LM_OPTS);
+    return await Promise.race([
+      LanguageModel.availability(LM_OPTS),
+      new Promise<DeviceStatus>((resolve) => (timer = setTimeout(() => resolve("unknown"), AVAILABILITY_TIMEOUT_MS))),
+    ]);
   } catch {
     return "unknown";
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+export async function deviceStatus(): Promise<DeviceStatus> {
+  if (!("LanguageModel" in self)) return "unavailable";
+  return availabilityWithin();
 }
 
 /** The #10635 gate. Private pages only reach a model when this is true. */
 export async function deviceReady(): Promise<boolean> {
   if (!("LanguageModel" in self)) return false;
-  try {
-    return (await LanguageModel.availability(LM_OPTS)) === "available";
-  } catch {
-    return false;
-  }
+  return (await availabilityWithin()) === "available";
 }
 
 // ---------------------------------------------------------------- Firebase setup

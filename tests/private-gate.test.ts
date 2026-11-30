@@ -38,7 +38,15 @@ vi.mock("firebase/ai", async (importOriginal) => {
 });
 
 import { InferenceMode, InferenceSource } from "firebase/ai";
-import { labelBatch, nameHybrid, parseHostList, PrivacyBreach, setFirebaseConfigForTests } from "../src/offscreen/ai";
+import {
+  AVAILABILITY_TIMEOUT_MS,
+  deviceStatus,
+  labelBatch,
+  nameHybrid,
+  parseHostList,
+  PrivacyBreach,
+  setFirebaseConfigForTests,
+} from "../src/offscreen/ai";
 import type { LabelRequest } from "../src/shared/contracts";
 
 const request = (isPrivate: boolean, cloudAllowed = true): LabelRequest => ({
@@ -192,6 +200,44 @@ describe("public pages", () => {
     const r = await labelBatch(withCrop(request(false)));
     expect(modesUsed()).toEqual([InferenceMode.ONLY_ON_DEVICE, InferenceMode.PREFER_ON_DEVICE, InferenceMode.ONLY_IN_CLOUD]);
     expect(r.labels).toEqual([{ id: "c1", label: "Add to wishlist", confidence: "high", source: "cloud" }]);
+  });
+});
+
+// Measured live (scripts/eval-ladder.mjs, Chrome 158, a profile with no model and component updates off):
+// LanguageModel.availability() never settled, so the ladder stalled and the public page got no cloud names.
+describe("an availability() call that never answers", () => {
+  const hangingLanguageModel = () => {
+    (globalThis as Record<string, unknown>).LanguageModel = { availability: vi.fn(() => new Promise(() => {})), create: vi.fn() };
+  };
+  afterEach(() => vi.useRealTimers());
+
+  it("on a public page, falls back to the cloud after the timeout", async () => {
+    vi.useFakeTimers();
+    hangingLanguageModel();
+    sdk.generate.mockResolvedValue(answer(InferenceSource.IN_CLOUD, "Next slide"));
+    const pending = labelBatch(withCrop(request(false)));
+    await vi.advanceTimersByTimeAsync(AVAILABILITY_TIMEOUT_MS);
+    const r = await pending;
+    expect(modesUsed()).toEqual([InferenceMode.ONLY_IN_CLOUD]);
+    expect(r.labels).toEqual([{ id: "c1", label: "Next slide", confidence: "high", source: "cloud" }]);
+  });
+
+  it("on a private page, gives up with no model and no network", async () => {
+    vi.useFakeTimers();
+    hangingLanguageModel();
+    const pending = labelBatch(request(true));
+    await vi.advanceTimersByTimeAsync(AVAILABILITY_TIMEOUT_MS);
+    expect(await pending).toEqual({ labels: [], skipped: "device-not-ready" });
+    expect(sdk.getGenerativeModel).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("reports the status as unknown instead of waiting forever", async () => {
+    vi.useFakeTimers();
+    hangingLanguageModel();
+    const pending = deviceStatus();
+    await vi.advanceTimersByTimeAsync(AVAILABILITY_TIMEOUT_MS);
+    expect(await pending).toBe("unknown");
   });
 });
 
