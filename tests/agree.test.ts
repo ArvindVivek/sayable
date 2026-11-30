@@ -42,9 +42,23 @@ describe("agreement", () => {
     expect(agreement("Add to wishlist", "Save", heart, "", "high").confidence).toBe("high");
   });
 
-  it("lowers a page noun one level, and one more when the other answer does not back it", () => {
+  it("caps at low when a page noun is the name's only object, even when both answers agree", () => {
+    // Live run 2026-11-29 (fixtures/ladder-live-nano.json): both answers said "Previous jacket" for a photo
+    // arrow; one level down left it at medium, which met the floor and was applied instead of going to the cloud.
+    const prev = ctx({ tag: '<button class="carousel-prev">', heading: "Trail Runner 2 Jacket" });
+    const v = agreement("Previous jacket", "Previous jacket", prev, "Fern and Field Outfitters", "high");
+    expect(v.confidence).toBe("low");
+    expect(v.why[0]).toContain('page noun "jacket"');
+    expect(agreement("Next Jacket", "Next jacket", prev, "", "high").confidence).toBe("low");
     const bag = ctx({ tag: '<button class="add-bag">', iconKey: "img:bag.svg", heading: "Trail Runner 2 Jacket" });
-    expect(agreement("Add jacket", "Add jacket", bag, "", "high").confidence).toBe("medium");
+    expect(agreement("Add jacket", "Add jacket", bag, "", "high").confidence).toBe("low");
+    expect(agreement("Add to jacket", "Add jacket", bag, "", "high").confidence).toBe("low");
+  });
+
+  it("lowers a page noun beside an object of its own one level, and one more when the other answer does not back it", () => {
+    const bag = ctx({ tag: '<button class="add-bag">', iconKey: "img:bag.svg", heading: "Trail Runner 2 Jacket" });
+    expect(agreement("Add jacket to bag", "Add jacket to bag", bag, "", "high").confidence).toBe("medium");
+    expect(agreement("Add jacket to bag", "Add to bag", bag, "", "high").confidence).toBe("low");
     expect(agreement("Add Jacket", "Add Trail Runner", bag, "", "high").confidence).toBe("low");
     // The control's own markup says "bag", so "bag" is not a page noun.
     expect(agreement("Add to bag", "Add Trail Runner", bag, "", "high").confidence).toBe("high");

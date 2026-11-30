@@ -74,9 +74,10 @@ export interface AgreeVerdict {
  *
  * - No other answer, or the two lead with different actions: low.
  * - The control's own markup names an action and the name's action is not one of them: low.
- * - The name brings in a noun from the page heading or title that the control's own markup and nearby
- *   text do not mention (a page noun, like "Jacket" on a wishlist heart): one level down, and one more
- *   when the other answer does not use that noun too.
+ * - The name's only object is a noun from the page heading or title that the control's own markup and
+ *   nearby text do not mention (a page noun: "Previous jacket" on a photo arrow): low.
+ * - The name brings in a page noun beside an object of its own ("Add jacket to wishlist"): one level down,
+ *   and one more when the other answer does not use that noun too.
  */
 export function agreement(main: string, other: string | undefined, c: ControlContext, pageTitle: string, confidence: Confidence): AgreeVerdict {
   const why: string[] = [];
@@ -94,6 +95,12 @@ export function agreement(main: string, other: string | undefined, c: ControlCon
   const ownSet = ownWords(c);
   const pageSet = new Set(words(`${c.heading} ${pageTitle}`));
   const introduced = mainWords.slice(1).filter((w) => !FILLER.has(w) && pageSet.has(w) && !ownSet.has(w));
+  // The page noun is all the name says besides its action ("Previous jacket" on a photo arrow, "Add jacket" on
+  // a wishlist heart): Nano put the product where the control's own object belongs, so the name is a guess.
+  const rest = mainWords.slice(1).filter((w) => !FILLER.has(w));
+  if (introduced.length > 0 && rest.every((w) => introduced.includes(w))) {
+    return { confidence: "low", why: [`page noun "${introduced.join(" ")}" stands in for what the control acts on`] };
+  }
   let level = confidence;
   if (introduced.length > 0) {
     level = LOWER[level];
