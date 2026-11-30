@@ -27,6 +27,7 @@ vi.mock("../src/offscreen/ai", () => ({
   remoteConfigValues: () => ({ cloud_enabled: true }),
   useSharedStore: mocks.useSharedStore,
   voteShared: mocks.voteShared,
+  warmDevice: vi.fn(async () => {}),
 }));
 vi.mock("firebase/auth/web-extension", () => ({ getAuth: vi.fn(), signInAnonymously: vi.fn() }));
 

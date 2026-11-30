@@ -49,7 +49,16 @@ const LM_OPTS = {
 };
 
 /** Model calls give up after this long so one slow prompt cannot stall the page. */
-const MODEL_TIMEOUT_MS = 20_000;
+export const MODEL_TIMEOUT_MS = 20_000;
+/**
+ * Until Nano has answered once, its prompts get this long instead. The first prompt after Chrome starts also
+ * loads the model into memory: in the live eval on 2026-11-29 that first text prompt ran past 20 s and was
+ * dropped (the second prompt took 6 s), so its controls had one answer and stayed unnamed. 60 s covers the
+ * slowest load seen (about 26 s) with room for a busy machine.
+ */
+export const COLD_MODEL_TIMEOUT_MS = 60_000;
+let deviceWarm = false;
+let warming: Promise<void> | null = null;
 
 let config: FirebaseOptions | null = firebaseConfig;
 let rcValues: RemoteConfigValues = { ...RC_DEFAULTS };
@@ -70,6 +79,8 @@ export function setFirebaseConfigForTests(c: FirebaseOptions | null): void {
   installAppCheck = installDebugAppCheck;
   rcValues = { ...RC_DEFAULTS };
   rcLoaded = false;
+  deviceWarm = false;
+  warming = null;
 }
 
 export const isCloudConfigured = (): boolean => config !== null;
@@ -93,7 +104,8 @@ async function availabilityWithin(): Promise<DeviceStatus> {
       LanguageModel.availability(LM_OPTS),
       new Promise<DeviceStatus>((resolve) => (timer = setTimeout(() => resolve("unknown"), AVAILABILITY_TIMEOUT_MS))),
     ]);
-  } catch {
+  } catch (err) {
+    console.info("[Sayable] Nano availability() threw", err);
     return "unknown";
   } finally {
     clearTimeout(timer);
@@ -103,6 +115,28 @@ async function availabilityWithin(): Promise<DeviceStatus> {
 export async function deviceStatus(): Promise<DeviceStatus> {
   if (!("LanguageModel" in self)) return "unavailable";
   return availabilityWithin();
+}
+
+/**
+ * Loads Nano into memory before the first page needs it, so the first real prompt is not also the slow one.
+ * Called when the offscreen document starts. On-device only: it creates a session and closes it, no prompt,
+ * no network. Safe to call again; a failure is logged and the next call tries again.
+ */
+export function warmDevice(): Promise<void> {
+  warming ??= (async () => {
+    if (!("LanguageModel" in self) || (await availabilityWithin()) !== "available") {
+      warming = null;
+      return;
+    }
+    const t0 = Date.now();
+    const session = await LanguageModel.create(LM_OPTS);
+    session?.destroy();
+    console.info(`[Sayable] Nano loaded in ${Date.now() - t0} ms`);
+  })().catch((err: unknown) => {
+    console.info("[Sayable] Nano warm-up failed", err);
+    warming = null;
+  });
+  return warming;
 }
 
 /** The #10635 gate. Private pages only reach a model when this is true. */
@@ -275,9 +309,9 @@ function cloudModel(): GenerativeModel {
 
 // ---------------------------------------------------------------- helpers
 
-function withTimeout<T>(p: Promise<T>): Promise<T> {
+function withTimeout<T>(p: Promise<T>, ms = MODEL_TIMEOUT_MS): Promise<T> {
   return new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error("model timed out")), MODEL_TIMEOUT_MS);
+    const t = setTimeout(() => reject(new Error("model timed out")), ms);
     p.then(
       (v) => {
         clearTimeout(t);
@@ -289,6 +323,13 @@ function withTimeout<T>(p: Promise<T>): Promise<T> {
       },
     );
   });
+}
+
+/** One on-device call: the long first-load budget until Nano has answered once (see COLD_MODEL_TIMEOUT_MS). */
+async function onDevice<T>(p: Promise<T>): Promise<T> {
+  const v = await withTimeout(p, deviceWarm ? MODEL_TIMEOUT_MS : COLD_MODEL_TIMEOUT_MS);
+  deviceWarm = true;
+  return v;
 }
 
 /** Text plus PNG crops (PNG only: issue #10690 sends other image types to the cloud). */
@@ -315,7 +356,7 @@ async function rawDevicePrompt(req: LabelRequest): Promise<LabelResult[]> {
     for (const c of req.controls) {
       if (c.pngBase64) content.push({ type: "text", value: `Image for ${c.id}:` }, { type: "image", value: base64ToBlob(c.pngBase64) });
     }
-    const text = await withTimeout(session.prompt([{ role: "user", content }], { responseConstraint: LABEL_SCHEMA }));
+    const text = await onDevice(session.prompt([{ role: "user", content }], { responseConstraint: LABEL_SCHEMA }));
     return parseLabels(text, req, "device");
   } finally {
     session.destroy();
@@ -331,7 +372,7 @@ function stripImages(req: LabelRequest): LabelRequest {
 
 /** One on-device answer through Firebase AI Logic, with the private-page tripwire. */
 async function deviceGenerate(req: LabelRequest): Promise<LabelResult[]> {
-  const result = await withTimeout(deviceModel().generateContent(promptParts(req)));
+  const result = await onDevice(deviceModel().generateContent(promptParts(req)));
   if (result.response.inferenceSource !== InferenceSource.ON_DEVICE) {
     console.error("[Sayable] privacy tripwire", result.response.inferenceSource);
     throw new PrivacyBreach(result.response.inferenceSource);
@@ -362,9 +403,13 @@ async function deviceAnswers(
   ask: (q: LabelRequest) => Promise<LabelResult[]>,
   imageAnswer?: (q: LabelRequest) => Promise<LabelResult[]>,
 ): Promise<LabelResult[]> {
+  let t0 = Date.now();
   const text = await answerOrNone(() => ask(textOnly(req)), "text");
+  console.info(`[Sayable] Nano text answer: ${Date.now() - t0} ms, ${text.filter((l) => l.label).length}/${req.controls.length} named`);
   const withCrops = rcValues.max_ladder_step >= 4 ? req.controls.filter((c) => c.pngBase64) : [];
+  t0 = Date.now();
   const image = withCrops.length ? await answerOrNone(() => (imageAnswer ?? ask)({ ...req, controls: withCrops }), "image") : [];
+  if (withCrops.length) console.info(`[Sayable] Nano image answer: ${Date.now() - t0} ms, ${image.filter((l) => l.label).length}/${withCrops.length} named`);
   return crossCheck(image, text, req.controls, req.pageTitle);
 }
 
@@ -415,7 +460,7 @@ export async function nameHybrid(req: LabelRequest): Promise<LabelResponse> {
     // Steps 3-4, cross-checked like on a private page. The image answer goes through PREFER_ON_DEVICE; in the
     // rare case it was answered in the cloud anyway, it is dropped and those controls go to step 5 below.
     labels = await deviceAnswers(r, deviceGenerate, async (q) => {
-      const result = await withTimeout(hybridModel().generateContent(promptParts(q)));
+      const result = await onDevice(hybridModel().generateContent(promptParts(q)));
       if (result.response.inferenceSource === InferenceSource.ON_DEVICE) return parseLabels(result.response.text(), q, "device");
       console.info("[Sayable] the hybrid image answer came from the cloud; using step 5 instead");
       return [];

@@ -3,7 +3,7 @@
 
 import { getAuth, signInAnonymously } from "firebase/auth/web-extension";
 import type { ControlContext, LabelRequest, LabelResponse, Message } from "../shared/contracts";
-import { labelBatch, remoteConfigValues, useSharedStore, voteShared } from "./ai";
+import { labelBatch, remoteConfigValues, useSharedStore, voteShared, warmDevice } from "./ai";
 import { firestoreStore } from "./shared-store";
 
 // The shared name cache signs in anonymously (MV3 needs the web-extension build of Auth). It is only made
@@ -110,3 +110,5 @@ export function handleMessage(msg: Message, sender: chrome.runtime.MessageSender
 }
 
 chrome.runtime.onMessage.addListener(handleMessage);
+// Load Nano now: the first prompt would otherwise also pay the model load and can run past its timeout.
+void warmDevice();

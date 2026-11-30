@@ -40,12 +40,15 @@ vi.mock("firebase/ai", async (importOriginal) => {
 import { InferenceMode, InferenceSource } from "firebase/ai";
 import {
   AVAILABILITY_TIMEOUT_MS,
+  COLD_MODEL_TIMEOUT_MS,
+  MODEL_TIMEOUT_MS,
   deviceStatus,
   labelBatch,
   nameHybrid,
   parseHostList,
   PrivacyBreach,
   setFirebaseConfigForTests,
+  warmDevice,
 } from "../src/offscreen/ai";
 import type { LabelRequest } from "../src/shared/contracts";
 
@@ -284,5 +287,51 @@ describe("parseHostList", () => {
     expect(parseHostList('"shop.example"')).toEqual([]);
     expect(parseHostList('{"0":"shop.example"}')).toEqual([]);
     expect(parseHostList("null")).toEqual([]);
+  });
+});
+
+describe("Nano's first prompt also loads the model", () => {
+  afterEach(() => vi.useRealTimers());
+  /** An on-device answer that takes `ms` to arrive, like a cold or warm Nano. */
+  const slowAnswer = (ms: number) => () => new Promise((r) => setTimeout(() => r(answer(InferenceSource.ON_DEVICE)), ms));
+
+  it("gives the first prompt the cold budget, then the normal one once Nano has answered", async () => {
+    vi.useFakeTimers();
+    installLanguageModel("available");
+    const slow = (MODEL_TIMEOUT_MS + COLD_MODEL_TIMEOUT_MS) / 2; // 40 s: too slow warm, fine cold.
+    sdk.generate.mockImplementation(slowAnswer(slow));
+    const first = labelBatch(request(true));
+    await vi.advanceTimersByTimeAsync(slow);
+    expect((await first).labels).toMatchObject([{ id: "c1", label: "Download statement" }]);
+
+    const second = labelBatch(request(true));
+    await vi.advanceTimersByTimeAsync(slow);
+    expect((await second).labels.filter((l) => l.label)).toEqual([]);
+  });
+
+  it("still gives up on a cold prompt that never answers", async () => {
+    vi.useFakeTimers();
+    installLanguageModel("available");
+    sdk.generate.mockImplementation(() => new Promise(() => {}));
+    const r = labelBatch(request(true));
+    await vi.advanceTimersByTimeAsync(COLD_MODEL_TIMEOUT_MS);
+    expect((await r).labels.filter((l) => l.label)).toEqual([]);
+  });
+
+  it("warm-up loads Nano with one local session and no network, and skips when Nano is not ready", async () => {
+    installLanguageModel("available");
+    const lm = (globalThis as unknown as { LanguageModel: { create: ReturnType<typeof vi.fn> } }).LanguageModel;
+    const destroy = vi.fn();
+    lm.create.mockResolvedValue({ destroy });
+    await warmDevice();
+    await warmDevice();
+    expect(lm.create).toHaveBeenCalledTimes(1);
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    setFirebaseConfigForTests(null);
+    installLanguageModel("downloadable");
+    await warmDevice();
+    expect((globalThis as unknown as { LanguageModel: { create: ReturnType<typeof vi.fn> } }).LanguageModel.create).not.toHaveBeenCalled();
   });
 });
