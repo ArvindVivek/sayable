@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sayable settings</title>
+  <link rel="icon" href="icons/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="sayable.css" />
+  <link rel="stylesheet" href="options.css" />
+  <script type="module" src="options.js"></script>
+</head>
+<body class="entering">
+  <!-- Ships in its final layout. Switches start disabled and lists show a quiet placeholder line until
+       storage is read, so nothing jumps when the real values arrive. -->
+  <div class="shell">
+  <!-- Wide screens only: a sticky list of the sections. The yellow pill slides to the one in view. -->
+  <nav class="side" aria-label="Settings sections">
+    <p class="brand"><img src="icons/logo.svg" alt="" width="28" height="28" /><span>Sayable</span></p>
+    <ul class="side-list">
+      <li><a href="#naming"><span data-icon="tag"></span><span>Naming</span></a></li>
+      <li><a href="#where"><span data-icon="cpu"></span><span>Where names are made</span></a></li>
+      <li><a href="#kept"><span data-icon="lock"></span><span>Sites kept on this computer</span></a></li>
+      <li><a href="#sent"><span data-icon="cloud"></span><span>Sent to Google's cloud</span></a></li>
+      <li><a href="#typed"><span data-icon="pencil"></span><span>Names you typed</span></a></li>
+      <li><a href="#shortcut-section"><span data-icon="keyboard"></span><span>Keyboard shortcut</span></a></li>
+      <li><a href="#overlay"><span data-icon="circle-help"></span><span>Is this an overlay?</span></a></li>
+      <li class="side-pill" aria-hidden="true"></li>
+    </ul>
+  </nav>
+
+  <div class="content">
+  <header class="top">
+    <p class="brand brand-narrow"><img src="icons/logo.svg" alt="" width="28" height="28" /><span>Sayable</span></p>
+    <h1>Settings</h1>
+    <p id="load-error" class="load-error" role="status"></p>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-h">
+      <div class="hero-head">
+        <img src="icons/logo.svg" alt="" width="44" height="44" />
+        <div>
+          <h2 id="hero-h"><span class="placeholder"></span></h2>
+          <p id="hero-sub" class="hint"><span class="placeholder"></span></p>
+        </div>
+      </div>
+      <ul class="stats">
+        <li class="stat"><span data-icon="cpu"></span><span class="stat-n" data-stat="local" aria-hidden="true">0</span><span id="stat-local" class="sr-only"></span><span class="stat-label" aria-hidden="true">made on this computer</span></li>
+        <li class="stat"><span data-icon="cloud"></span><span class="stat-n" data-stat="cloud" aria-hidden="true">0</span><span id="stat-cloud" class="sr-only"></span><span class="stat-label" aria-hidden="true">from Google's cloud</span></li>
+        <li class="stat"><span data-icon="pencil"></span><span class="stat-n" data-stat="typed" aria-hidden="true">0</span><span id="stat-typed" class="sr-only"></span><span class="stat-label" aria-hidden="true">typed by you</span></li>
+      </ul>
+    </section>
+
+    <section id="naming" aria-labelledby="naming-h">
+      <h2 id="naming-h">Naming</h2>
+      <div class="rows">
+        <label class="switch">
+          <span class="switch-text"><span id="enabled-label" class="switch-label">Name controls on every site</span><span id="enabled-hint" class="hint">Turn this off to pause Sayable everywhere.</span></span>
+          <input id="enabled" type="checkbox" role="switch" aria-labelledby="enabled-label" aria-describedby="enabled-hint" disabled />
+          <span class="switch-state" aria-hidden="true"></span>
+        </label>
+        <label class="switch">
+          <span class="switch-text"><span id="tags-label" class="switch-label">Show names on screen</span><span id="tags-hint" class="hint">For voice control. Say the name you see.</span></span>
+          <input id="showTags" type="checkbox" role="switch" aria-labelledby="tags-label" aria-describedby="tags-hint" disabled />
+          <span class="switch-state" aria-hidden="true"></span>
+        </label>
+        <label class="switch">
+          <span class="switch-text"><span id="suggested-label" class="switch-label">Say "suggested" after each name</span><span id="suggested-hint" class="hint">You hear it before the control type: <span class="mono">Search, suggested, button</span>. Names you typed never get it.</span></span>
+          <input id="suggestedInName" type="checkbox" role="switch" aria-labelledby="suggested-label" aria-describedby="suggested-hint" disabled />
+          <span class="switch-state" aria-hidden="true"></span>
+        </label>
+      </div>
+    </section>
+
+    <section id="where" aria-labelledby="where-h">
+      <h2 id="where-h">Where names are made</h2>
+      <ol class="steps">
+        <li>
+          <p><strong class="step-title"><span data-icon="list-checks"></span>Built-in rules.</strong> Sayable reads what is already there: the icon's name, a tooltip, the link address.</p>
+        </li>
+        <li>
+          <p><strong class="step-title"><span data-icon="cpu"></span>AI on this computer.</strong> Chrome's built-in model reads the control. Nothing leaves this computer.</p>
+          <div class="model">
+            <p id="model-text" class="model-text" role="status"><span class="placeholder"></span></p>
+            <div id="model-progress-row" class="progress-row" hidden>
+              <svg class="ring" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle class="ring-track" cx="22" cy="22" r="18" /><circle id="model-ring" class="ring-fill" cx="22" cy="22" r="18" pathLength="100" /></svg>
+              <div class="progress-bar">
+                <label for="model-progress" class="progress-label">Download progress</label>
+                <progress id="model-progress" max="1" value="0"></progress>
+              </div>
+            </div>
+            <button id="model-download" type="button" class="btn btn-marker btn-primary" hidden><span data-icon="download"></span><span>Download the model<span class="wide-only"> (about 2 GB)</span></span></button>
+          </div>
+        </li>
+        <li>
+          <p><strong class="step-title"><span data-icon="cloud"></span>Google's cloud, for hard ones on public pages.</strong></p>
+          <label class="switch">
+            <span class="switch-text"><span id="cloud-label" class="switch-label">Ask Google's cloud for hard ones on public pages</span><span id="cloud-hint" class="hint">Never on a page with a password field or a sign-in, and never on a site you keep on this computer.</span></span>
+            <input id="cloudAllowed" type="checkbox" role="switch" aria-labelledby="cloud-label" aria-describedby="cloud-hint" disabled />
+            <span class="switch-state" aria-hidden="true"></span>
+          </label>
+        </li>
+      </ol>
+    </section>
+
+    <section id="kept" aria-labelledby="sites-h">
+      <h2 id="sites-h" tabindex="-1">Sites kept on this computer</h2>
+      <ul id="sites" class="list"><li class="row"><span class="placeholder"></span></li></ul>
+      <p id="sites-empty" hidden>No sites yet. Open Sayable on a site and turn on 'Keep this site on this computer'.</p>
+      <p id="sites-status" class="status-line" role="status"></p>
+    </section>
+
+    <section id="sent" aria-labelledby="sent-h">
+      <h2 id="sent-h" tabindex="-1">Sent to Google's cloud</h2>
+      <p id="sent-count" class="count"><span class="placeholder"></span></p>
+      <ol id="sent-list" class="log" hidden></ol>
+      <p id="sent-empty" hidden>Nothing has been sent.</p>
+      <p class="actions"><button id="sent-clear" type="button" class="btn btn-quiet" hidden><span data-icon="rotate-ccw"></span><span>Clear this list</span></button></p>
+      <p id="sent-status" class="status-line" role="status"></p>
+    </section>
+
+    <section id="typed" aria-labelledby="names-h">
+      <h2 id="names-h" tabindex="-1">Names you typed</h2>
+      <ul id="names" class="list"><li class="row"><span class="placeholder"></span></li></ul>
+      <p id="names-empty" hidden>You haven't named anything yet. Move focus to a control and press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>.</p>
+      <p id="names-hint" class="hint" hidden>A removed name disappears from the page the next time it loads.</p>
+      <p id="names-status" class="status-line" role="status"></p>
+    </section>
+
+    <section id="shortcut-section" aria-labelledby="keys-h">
+      <h2 id="keys-h">Keyboard shortcut</h2>
+      <p><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>N</kbd> names the control in focus.</p>
+      <p class="actions"><button id="shortcut" type="button" class="btn btn-quiet"><span data-icon="keyboard"></span><span>Change the shortcut</span></button></p>
+    </section>
+
+    <section id="overlay" aria-labelledby="overlay-h">
+      <h2 id="overlay-h">Is this an overlay?</h2>
+      <p>No. Overlays are scripts a site owner installs to claim compliance. Sayable is the opposite on each point:</p>
+      <ol class="points">
+        <li><strong>The user installs it and can switch it off per site.</strong> Site owners cannot buy it or point to it as a fix.</li>
+        <li><strong>It only fills in names that are empty.</strong> It never changes an existing name, role, focus order, or keyboard shortcut, and it adds no widgets to the page.</li>
+        <li><strong>It tells you when it is guessing.</strong> Every added name carries "suggested" as a description. You can fix any name, and your name always wins.</li>
+        <li><strong>It is not a compliance claim.</strong> The README tells site owners: "If your users need this, your site is broken. Here is the list of controls we had to name" (an export from the review panel).</li>
+      </ol>
+    </section>
+  </main>
+  </div>
+  </div>
+</body>
+</html>
