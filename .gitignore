@@ -12,3 +12,5 @@ eval/results-*.json
 judge/
 firestore-debug.log
 test-site/tryit.js
+# The judge build (carries a revocable App Check debug token); served by Hosting, never committed.
+test-site/sayable.zip
