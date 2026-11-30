@@ -39,3 +39,12 @@ Landing page: Atkinson Hyperlegible Next and Atkinson Hyperlegible Mono, Braille
   (original: https://unsplash.com/photos/fkYugzeEDZo). License checked on the Commons file page on 2026-11-29.
   Changes: cropped to a square, scaled to 1600 px, and the maker's patch on the shoulder painted over
   so that no real company's logo appears on the demo store.
+
+## Landing page (`index.html`)
+
+- Lucide icons, ISC, from the same `lucide-static` copy: `search`, `printer`, `download`, `settings`,
+  `trash-2`, `share-2` (the six demo buttons; four are held as data URIs in `assets/landing.css`),
+  and `list-checks`, `cpu`, `cloud` (the three steps under "Where each name is made").
+- `assets/img/demo-bank.jpg`, `demo-shop.jpg`, `demo-form.jpg`: our own screenshots of the three demo
+  sites with Sayable on, taken by `tools/ui/site-shots.mjs images`.
+- The browser title bar in the hero is our own drawing. The page loads nothing from any other site.

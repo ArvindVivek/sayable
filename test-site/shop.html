@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-sayable-engine="full">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,9 +9,14 @@
     <link rel="stylesheet" href="site.css" />
     <link rel="stylesheet" href="demo/icons.css" />
     <link rel="stylesheet" href="demo/shop.css" />
+    <script src="assets/site.js" defer></script>
   </head>
   <body>
-    <p class="demo-banner" role="region" aria-label="Demo notice">Demo: fake store, not real. Every control below is missing its name on purpose.</p>
+    <div class="demo-banner" role="region" aria-label="Demo notice">
+      <p>Demo: fake store, not real. Every control below is missing its name on purpose.</p>
+      <label class="demo-try"><input id="sayable-try" type="checkbox" role="switch" /><span class="demo-track"></span><span>Try Sayable on this page</span></label>
+      <p id="sayable-status" class="demo-status" role="status">Off. The controls below have no names.</p>
+    </div>
     <div class="promo" role="region" aria-label="Promotion">
       Free shipping this week
       <button id="s10" class="promo-close"><svg viewBox="0 0 24 24" width="16" height="16"><use href="#icon-close" /></svg></button>

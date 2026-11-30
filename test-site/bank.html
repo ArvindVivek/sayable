@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-sayable-engine="full">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,9 +9,14 @@
     <link rel="stylesheet" href="site.css" />
     <link rel="stylesheet" href="demo/icons.css" />
     <link rel="stylesheet" href="demo/bank.css" />
+    <script src="assets/site.js" defer></script>
   </head>
   <body>
-    <p class="demo-banner" role="region" aria-label="Demo notice">Demo: fake bank, not real. Every control below is missing its name on purpose.</p>
+    <div class="demo-banner" role="region" aria-label="Demo notice">
+      <p>Demo: fake bank, not real. Every control below is missing its name on purpose.</p>
+      <label class="demo-try"><input id="sayable-try" type="checkbox" role="switch" /><span class="demo-track"></span><span>Try Sayable on this page</span></label>
+      <p id="sayable-status" class="demo-status" role="status">Off. The controls below have no names.</p>
+    </div>
     <header class="bar">
       <strong class="brand">Maple Credit Union</strong>
       <nav class="links">

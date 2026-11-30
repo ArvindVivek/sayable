@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sayable: names for the buttons websites forgot to name</title>
+    <meta name="description" content="Sayable is a free Chrome extension. When a website leaves a button or a link without a name, Sayable works out the name on your computer and adds it, so a screen reader can say it and voice control can click it." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <link rel="preload" href="assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/atkinson-hyperlegible-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="assets/sayable.css" />
+    <link rel="stylesheet" href="assets/landing.css" />
+    <script src="assets/site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+
+    <header class="top">
+      <div class="wrap top-row">
+        <span class="brand"><img src="assets/logo.svg" alt="" width="28" height="28" />Sayable</span>
+        <nav class="top-links" aria-label="Site">
+          <a href="#demos">Demo sites</a>
+          <a href="https://github.com/ArvindVivek/sayable">Source</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="content">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <h1 id="hero-title">Names for the buttons websites forgot to name.</h1>
+            <p class="lede">When a button has no name, a screen reader says only "button", and voice control has nothing to click. Sayable is a Chrome extension that works out the missing name on your computer and adds it.</p>
+          </div>
+
+          <!-- The hero object: a small browser window. These six buttons are real and really have no names:
+               each uses a different icon pattern from the web (Lucide, Font Awesome 4, Bootstrap Icons,
+               Font Awesome 6, an SVG sprite, an icon-font class). The switch runs Sayable's built-in
+               rules on them, in this page. Only the title bar is a drawing, so it is hidden from
+               screen readers. -->
+          <div class="demo">
+            <div class="demo-bar" aria-hidden="true">
+              <span class="demo-dots"><span></span><span></span><span></span></span>
+              <span class="demo-url">shop.example/orders</span>
+              <img class="demo-ext" src="assets/logo.svg" alt="" width="22" height="22" />
+            </div>
+            <div class="demo-top">
+              <div class="demo-page">
+                <p class="demo-cap">What is on the page</p>
+                <div class="demo-grid" id="sayable-demo" role="group" aria-label="Demo: six buttons with no names">
+                  <button type="button" class="demo-btn"><svg class="lucide lucide-search" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></svg></button>
+                  <button type="button" class="demo-btn"><i class="fa fa-print"></i></button>
+                  <button type="button" class="demo-btn"><i class="bi bi-download"></i></button>
+                  <button type="button" class="demo-btn"><i class="fa-solid fa-gear"></i></button>
+                  <button type="button" class="demo-btn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-trash" /></svg></button>
+                  <button type="button" class="demo-btn"><i class="icon-share"></i></button>
+                </div>
+              </div>
+              <div class="demo-says">
+                <h2 class="demo-cap" id="says-title">What a screen reader says</h2>
+                <!-- site.js rewrites these lines from the six buttons' own attributes. -->
+                <ol class="says" id="sayable-says" role="list" aria-labelledby="says-title">
+                  <li>button</li>
+                  <li>button</li>
+                  <li>button</li>
+                  <li>button</li>
+                  <li>button</li>
+                  <li>button</li>
+                </ol>
+              </div>
+            </div>
+            <div class="demo-switch">
+              <label class="switch switch-lg">
+                <span class="switch-text">
+                  <span id="try-label" class="switch-label">Try Sayable on this page</span>
+                  <span id="try-hint" class="hint">Runs in this page with <span class="nb">built-in</span> rules. Nothing is sent anywhere.</span>
+                </span>
+                <input type="checkbox" role="switch" id="sayable-try" aria-labelledby="try-label" aria-describedby="try-hint" />
+                <span class="switch-state" aria-hidden="true"></span>
+              </label>
+              <p class="status" id="sayable-status" role="status">Off. These buttons have no names.</p>
+            </div>
+          </div>
+
+          <div class="hero-cta">
+            <div class="cta-row">
+              <a class="btn btn-marker btn-lg" href="sayable.zip" download>
+                <svg class="icon icon-20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /></svg>
+                Download Sayable for Chrome
+              </a>
+              <a class="btn btn-quiet btn-lg" href="#demos">Try the demo sites</a>
+            </div>
+            <p class="hint cta-note">Free and open source. Works in Chrome on a computer.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="why-title">
+        <div class="wrap band-grid">
+          <h2 id="why-title">Why it matters</h2>
+          <div class="prose">
+            <p>In <a href="https://webaim.org/projects/screenreadersurvey10/">WebAIM's survey of screen-reader users</a>, confusing links and buttons rank third among problems, ahead of missing alt text. Its <a href="https://webaim.org/projects/million/">2026 scan</a> found empty buttons on 30.6% of home pages and empty links on 46.3%.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="install-title">
+        <div class="wrap band-grid">
+          <h2 id="install-title">Install in four steps</h2>
+          <ol class="steps prose">
+            <li><a href="sayable.zip" download>Download the zip</a> and unzip it.</li>
+            <li>Open <code>chrome://extensions</code>.</li>
+            <li>Turn on Developer mode.</li>
+            <li>Choose "Load unpacked" and pick the folder.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="made-title">
+        <div class="wrap band-grid band-wide">
+          <h2 id="made-title">Where each name is made</h2>
+          <div>
+            <ol class="ladder" role="list">
+              <li>
+                <div class="ladder-row">
+                  <p class="ladder-what">
+                    <svg class="icon icon-20" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h8" /><path d="M13 12h8" /><path d="M13 19h8" /><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /></svg>
+                    <span><strong>Built-in rules.</strong> Sayable reads what is already there: the icon's name, a tooltip, the link address.</span>
+                  </p>
+                  <p class="ladder-leaves"><span class="ladder-key">What leaves this computer:</span> <span class="ladder-val">Nothing.</span></p>
+                </div>
+              </li>
+              <li>
+                <div class="ladder-row">
+                  <p class="ladder-what">
+                    <svg class="icon icon-20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v2" /><path d="M12 2v2" /><path d="M17 20v2" /><path d="M17 2v2" /><path d="M2 12h2" /><path d="M2 17h2" /><path d="M2 7h2" /><path d="M20 12h2" /><path d="M20 17h2" /><path d="M20 7h2" /><path d="M7 20v2" /><path d="M7 2v2" /><rect x="4" y="4" width="16" height="16" rx="2" /><rect x="8" y="8" width="8" height="8" rx="1" /></svg>
+                    <span><strong>AI on this computer.</strong> Chrome's <span class="nb">built-in</span> model reads the control.</span>
+                  </p>
+                  <p class="ladder-leaves"><span class="ladder-key">What leaves this computer:</span> <span class="ladder-val">Nothing.</span></p>
+                </div>
+              </li>
+              <li>
+                <div class="ladder-row">
+                  <p class="ladder-what">
+                    <svg class="icon icon-20" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" /></svg>
+                    <span><strong>Google's cloud, for hard ones on public pages.</strong> Never on a page with a password field or a sign-in, and never on a site you keep on this computer.</span>
+                  </p>
+                  <p class="ladder-leaves"><span class="ladder-key">What leaves this computer:</span> <span class="ladder-val">The control's HTML, with typed values and personal text removed. You can read every request.</span></p>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="overlay-title">
+        <div class="wrap band-grid">
+          <h2 id="overlay-title">Is this an overlay?</h2>
+          <div>
+            <ol class="steps points prose">
+              <li><strong>The user installs it and can switch it off per site.</strong> Site owners cannot buy it or point to it as a fix.</li>
+              <li><strong>It only fills in names that are empty.</strong> It never changes an existing name, role, focus order, or keyboard shortcut, and it adds no widgets to the page.</li>
+              <li><strong>It tells you when it is guessing.</strong> Every added name carries "suggested" as a description. You can fix any name, and your name always wins.</li>
+              <li><strong>It is not a compliance claim.</strong> The README tells site owners: "If your users need this, your site is broken. Here is the list of controls we had to name" (an export from the review panel).</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="demos" aria-labelledby="demos-title">
+        <div class="wrap band-grid band-wide">
+          <h2 id="demos-title">Try it on three demo sites</h2>
+          <div>
+            <p class="prose">Each site is made up. Open one and turn on the switch at the top of the page.</p>
+            <ul class="sites" role="list">
+              <li class="site">
+                <img src="assets/img/demo-bank.jpg" width="960" height="600" loading="lazy" alt="The bank demo with Sayable on. Black name tags point at its icon buttons: Email, Statement 2026-10 PDF, Print, Filter, Search, Settings, Sign out, and More options on each row of the table." />
+                <div class="site-text">
+                  <h3><a href="bank.html">Bank: Maple Credit Union</a></h3>
+                  <p>A password page. Watch Sayable stay on this computer.</p>
+                </div>
+              </li>
+              <li class="site">
+                <img src="assets/img/demo-shop.jpg" width="960" height="600" loading="lazy" alt="The store demo with Sayable on. Black name tags point at its icon buttons: Close, Menu, Search, Account and Cart." />
+                <div class="site-text">
+                  <h3><a href="shop.html">Store: Fern and Field Outfitters</a></h3>
+                  <p>Icon buttons, and arrows drawn only with CSS.</p>
+                </div>
+              </li>
+              <li class="site">
+                <img src="assets/img/demo-form.jpg" width="960" height="600" loading="lazy" alt="The sign-up form demo with Sayable on. Black name tags sit above its fields, which have no labels: Email, Phone and Postal code." />
+                <div class="site-text">
+                  <h3><a href="form.html">Form: Neighborhood Newsletter</a></h3>
+                  <p>Fields with no labels, and content that loads later.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-row">
+        <p class="foot-lead">Sayable suggests names and can be wrong. A site's own names always win.</p>
+        <p class="hint">A hackathon project. Apache-2.0. <a href="CREDITS.md">Credits</a> and <a href="https://github.com/ArvindVivek/sayable">source code</a>.</p>
+      </div>
+    </footer>
+
+    <!-- The drawing behind the fifth demo button, the way a site with an SVG sprite ships it. -->
+    <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+      <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M10 11v6" /><path d="M14 11v6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
+    </svg>
+  </body>
+</html>
