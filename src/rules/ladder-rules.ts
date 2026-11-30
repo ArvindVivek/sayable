@@ -94,6 +94,93 @@ export function findIconNames(el: Element): string[] {
   return names.filter(Boolean);
 }
 
+/** Text-only close buttons: multiplication sign, the X marks, and the box-drawing X. */
+const CLOSE_GLYPHS = /^[×✕✖✗✘╳⨯]$/;
+/** id, class, and name words that mean the control closes something ("modal-close", "btnDismiss"). */
+const CLOSE_WORDS = new Set(["close", "dismiss"]);
+/** What a close button closes. "close-account" is not a close button; "promo-close" is. */
+const CLOSABLE = new Set([
+  "modal", "dialog", "popup", "popover", "overlay", "drawer", "sheet", "panel", "banner", "toast", "alert", "notice",
+  "sidebar", "promo", "cookie", "lightbox", "x", "header", "top", "right", "corner",
+]);
+
+/**
+ * True when the svg is drawn as an X: exactly two straight diagonal strokes that cross (Lucide, Heroicons,
+ * Feather, and hand-written "M6 6l12 12M18 6L6 18"), across one or several paths or <line>s.
+ */
+export function isXShape(svg: Element): boolean {
+  const segs: [number, number, number, number][] = [];
+  for (const line of Array.from(svg.querySelectorAll("line"))) {
+    const n = (a: string): number => Number(line.getAttribute(a) ?? "0");
+    segs.push([n("x1"), n("y1"), n("x2"), n("y2")]);
+  }
+  for (const path of Array.from(svg.querySelectorAll("path"))) {
+    const tokens = (path.getAttribute("d") ?? "").match(/[a-zA-Z]|-?\d*\.?\d+(?:e-?\d+)?/gi) ?? [];
+    let x = 0;
+    let y = 0;
+    let cmd = "";
+    for (let i = 0; i < tokens.length; ) {
+      const t = tokens[i]!;
+      if (/[a-z]/i.test(t)) {
+        if (!/^[MmLlZz]$/.test(t)) return false; // Curves and arcs: not a plain X.
+        cmd = t;
+        i++;
+        if (/[Zz]/.test(t)) cmd = "";
+        continue;
+      }
+      if (!cmd) return false;
+      const dx = Number(t);
+      const dy = Number(tokens[i + 1]);
+      if (Number.isNaN(dy)) return false;
+      i += 2;
+      const rel = cmd === "m" || cmd === "l";
+      const nx = rel ? x + dx : dx;
+      const ny = rel ? y + dy : dy;
+      if (cmd === "L" || cmd === "l") segs.push([x, y, nx, ny]);
+      // Pairs after a moveto are implicit linetos ("M18 6 6 18").
+      if (cmd === "M") cmd = "L";
+      if (cmd === "m") cmd = "l";
+      x = nx;
+      y = ny;
+    }
+  }
+  if (segs.length !== 2) return false;
+  const [a, b] = segs as [[number, number, number, number], [number, number, number, number]];
+  const slope = (s: number[]): number => (s[3]! - s[1]!) / (s[2]! - s[0]!);
+  const diagonal = (s: number[]): boolean => {
+    const r = Math.abs(slope(s));
+    return Number.isFinite(r) && r > 0.6 && r < 1.7;
+  };
+  if (!diagonal(a) || !diagonal(b) || Math.sign(slope(a)) === Math.sign(slope(b))) return false;
+  // The two strokes cross: their midpoints are close compared with their length.
+  const mid = (s: number[]): [number, number] => [(s[0]! + s[2]!) / 2, (s[1]! + s[3]!) / 2];
+  const len = Math.hypot(a[2] - a[0], a[3] - a[1]);
+  const [ax, ay] = mid(a);
+  const [bx, by] = mid(b);
+  return Math.hypot(ax - bx, ay - by) < len * 0.25;
+}
+
+/**
+ * The control's own sign that it closes something, before nearby text gets a say (an X in a "Size guide"
+ * panel is "Close", not "Size guide"): a lone X glyph, an X-shaped svg, or a close/dismiss id, class, or name.
+ * Returns "" when there is none.
+ */
+export function closeSignal(el: Element): "glyph" | "svg" | "attr" | "" {
+  if (CLOSE_GLYPHS.test(clean(el.textContent))) return "glyph";
+  const svg = el.querySelector("svg");
+  if (svg && !clean(el.textContent) && isXShape(svg)) return "svg";
+  const tokens = [el.id, el.getAttribute("name"), ...Array.from(el.classList)].filter(Boolean) as string[];
+  for (const token of tokens) {
+    const words = token
+      .replace(/([a-z])([A-Z])/g, "$1 $2")
+      .split(/[_\-.:/]+|\s+/)
+      .map((w) => w.toLowerCase())
+      .filter((w) => w && !NOISE_WORDS.has(w) && !CLOSABLE.has(w));
+    if (words.length === 1 && CLOSE_WORDS.has(words[0]!)) return "attr";
+  }
+  return "";
+}
+
 const inShareGroup = (el: Element): boolean => !!el.closest('[class*="share" i], [aria-label*="share" i], [id*="share" i]');
 
 function isField(el: Element): el is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement {
@@ -136,6 +223,11 @@ export function nameByRules(el: Element): RuleResult | null {
     if (hit) return { label: hit.label, confidence: "high", rule: "icon-dictionary" };
   }
 
+  // An X in a list or table row usually removes that row, so leave those to the model (it still sees the
+  // "xmark" icon key). Everywhere else the X closes the panel, banner, or dialog it sits in.
+  const close = closeSignal(el);
+  if (close && !el.closest("tr, li, [role=row]")) return { label: "Close", confidence: "high", rule: `close:${close}` };
+
   for (const attr of ["data-icon", "data-testid", "data-action", "data-test", "data-qa"]) {
     const value = el.getAttribute(attr);
     const words = value ? wordsFromAttribute(value) : "";
@@ -167,6 +259,7 @@ export function nameByRules(el: Element): RuleResult | null {
 export function iconKeyOf(el: Element): string {
   const names = findIconNames(el);
   if (names[0]) return names[0];
+  if (closeSignal(el)) return "xmark";
   const path = el.querySelector("svg path")?.getAttribute("d");
   if (path) return `svg:${fnv1a(normalizeSvgPath(path))}`;
   const img = el.querySelector("img")?.getAttribute("src");

@@ -64,8 +64,12 @@ export function hasAuthorName(el: Element): boolean {
   if ((el.getAttribute("title") ?? "").trim()) return true;
   // Our own aria-label is set: a site-changed aria-label counts as the site's name.
   if (ours && ariaLabel !== (el.getAttribute(`${BN_ATTR}-label`) ?? "")) return ariaLabel !== "";
-  return contentName(el, ours) !== "";
+  const name = contentName(el, ours);
+  // A lone X glyph is read aloud as "times" or "multiplication sign": not a name, so the rules name it "Close".
+  return name !== "" && !CLOSE_GLYPH_ONLY.test(name);
 }
+
+const CLOSE_GLYPH_ONLY = /^[×✕✖✗✘╳⨯]$/;
 
 /**
  * The name from content, ignoring our aria-label and Material icon ligature text. Screen readers read

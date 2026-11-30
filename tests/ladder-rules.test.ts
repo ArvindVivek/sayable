@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { needsName } from "../src/content/scan";
 import {
+  closeSignal,
   iconKeyOf,
+  isXShape,
   nameByRules,
   nameFromLinkTarget,
   normalizeSvgPath,
@@ -114,5 +117,57 @@ describe("rule helpers", () => {
     const b = iconKeyOf(el('<button><svg><path d="M10.02 2.03 L3.01 4"></path></svg></button>'));
     expect(a).toMatch(/^svg:/);
     expect(a).toBe(b);
+  });
+});
+
+describe("close buttons: the control's own X beats the nearby heading", () => {
+  const sizeGuide = (button: string): Element => {
+    document.body.innerHTML = `<section role="dialog"><h2>Size guide</h2>${button}</section>`;
+    return document.querySelector("button")!;
+  };
+  const X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
+
+  it("names a bare svg X in a Size guide panel Close", () => {
+    const b = sizeGuide(`<button class="sheet-x">${X}</button>`);
+    expect(nameByRules(b)).toEqual({ label: "Close", confidence: "high", rule: "close:svg" });
+    expect(iconKeyOf(b)).toBe("xmark");
+  });
+
+  it("recognizes Lucide, Heroicons, and <line> X icons", () => {
+    const svg = (inner: string): Element => el(`<svg viewBox="0 0 24 24">${inner}</svg>`);
+    expect(isXShape(svg('<path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>'))).toBe(true);
+    expect(isXShape(svg('<path d="M6 18 18 6M6 6l12 12"></path>'))).toBe(true);
+    expect(isXShape(svg('<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>'))).toBe(true);
+  });
+
+  it("does not take a plus, a chevron, or a curve for an X", () => {
+    const svg = (d: string): Element => el(`<svg viewBox="0 0 24 24"><path d="${d}"></path></svg>`);
+    expect(isXShape(svg("M12 5v14M5 12h14"))).toBe(false);
+    expect(isXShape(svg("M12 5L19 12M5 12L12 5"))).toBe(false); // A caret: the strokes meet at an end, not cross.
+    expect(isXShape(svg("M9 18l6-6-6-6"))).toBe(false);
+    expect(isXShape(svg("M6 6c4 4 8 8 12 12M18 6L6 18"))).toBe(false);
+  });
+
+  it("names a lone X glyph Close, and the scan treats it as unnamed", () => {
+    const b = sizeGuide("<button>\u00d7</button>");
+    expect(needsName(b)).toBe(true);
+    expect(nameByRules(b)?.label).toBe("Close");
+    expect(needsName(sizeGuide("<button>\u2715</button>"))).toBe(true);
+    expect(needsName(sizeGuide("<button>x 2</button>"))).toBe(false);
+  });
+
+  it("reads close and dismiss from the id, class, or name, but not close-account", () => {
+    expect(closeSignal(sizeGuide('<button class="btn modal-close"></button>'))).toBe("attr");
+    expect(closeSignal(sizeGuide('<button id="btnDismiss"></button>'))).toBe("attr");
+    expect(closeSignal(sizeGuide('<button name="close"></button>'))).toBe("attr");
+    expect(closeSignal(sizeGuide('<button class="close-account"></button>'))).toBe("");
+    expect(closeSignal(sizeGuide('<button class="closed"></button>'))).toBe("");
+  });
+
+  it("leaves an X on a list or table row to the model: it usually removes the row", () => {
+    document.body.innerHTML = `<ul><li>Jacket <button>${X}</button></li></ul>`;
+    const b = document.querySelector("button")!;
+    expect(nameByRules(b)).toBeNull();
+    expect(iconKeyOf(b)).toBe("xmark");
   });
 });
